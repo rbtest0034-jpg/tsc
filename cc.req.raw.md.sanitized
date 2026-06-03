@@ -1,0 +1,549 @@
+# HTTP Request
+
+```http
+POST /v1/messages?beta=true HTTP/1.1
+```
+
+## Headers
+
+```http
+Accept: application/json
+Authorization: Bearer [REDACTED_ANTHROPIC_API_KEY]
+Content-Type: application/json
+User-Agent: claude-cli/2.1.160 (external, cli)
+X-Claude-Code-Session-Id: [REDACTED_SESSION_ID]
+X-Stainless-Arch: x64
+X-Stainless-Lang: js
+X-Stainless-OS: Linux
+X-Stainless-Package-Version: 0.94.0
+X-Stainless-Retry-Count: 0
+X-Stainless-Runtime: node
+X-Stainless-Runtime-Version: v24.3.0
+X-Stainless-Timeout: 600
+anthropic-beta: claude-code-20250219,oauth-2025-04-20,context-1m-2025-08-07,interleaved-thinking-2025-05-14,redact-thinking-2026-02-12,thinking-token-count-2026-05-13,context-management-2025-06-27,prompt-caching-scope-2026-01-05,mid-conversation-system-2026-04-07,advisor-tool-2026-03-01,advanced-tool-use-2025-11-20,effort-2025-11-24,extended-cache-ttl-2025-04-11,cache-diagnosis-2026-04-07
+anthropic-dangerous-direct-browser-access: true
+anthropic-version: 2023-06-01
+x-app: cli
+x-client-request-id: [REDACTED_REQUEST_ID]
+Connection: keep-alive
+Host: api.anthropic.com
+Accept-Encoding: gzip, deflate, br, zstd
+Content-Length: 155563
+```
+
+## Body
+
+**Model**: `claude-opus-4-8`  |  **Content-Length**: 155563 bytes
+
+### User Message (full text)
+
+```
+<system-reminder>
+As you answer the user's questions, you can use the following context:
+# claudeMd
+Codebase and user instructions are shown below. Be sure to adhere to these instructions. IMPORTANT: These instructions OVERRIDE any default behavior and you MUST follow them exactly as written.
+
+Contents of /home/user/project/bsc_str_lib-master/CLAUDE.md (project instructions, checked into the codebase):
+
+# Working Principles
+
+## 1. Think Before Coding
+
+Don't assume. Don't hide confusion. Surface tradeoffs.
+
+Before implementing:
+
+- State your assumptions explicitly. If uncertain, ask.
+- If multiple interpretations exist, present them — don't pick silently.
+- If a simpler approach exists, say so. Push back when warranted.
+- If something is unclear, stop. Name what's confusing. Ask.
+
+## 2. Simplicity First
+
+Minimum code that solves the problem. Nothing speculative.
+
+- No features beyond what was asked.
+- No abstractions for single-use code.
+- No "flexibility" or "configurability" that wasn't requested.
+- No error handling for impossible scenarios.
+- If you write 200 lines and it could be 50, rewrite it.
+
+Ask yourself: "Would a senior engineer say this is overcomplicated?" If yes, simplify.
+
+## 3. Surgical Changes
+
+Touch only what you must. Clean up only your own mess.
+
+When editing existing code:
+
+- Don't "improve" adjacent code, comments, or formatting.
+- Don't refactor things that aren't broken.
+- Match existing style, even if you'd do it differently.
+- If you notice unrelated dead code, mention it — don't delete it.
+
+When your changes create orphans:
+
+- Remove imports/variables/functions that YOUR changes made unused.
+- Don't remove pre-existing dead code unless asked.
+
+The test: every changed line should trace directly to the user's request.
+
+## 4. Goal-Driven Execution
+
+Define success criteria. Loop until verified.
+
+Transform tasks into verifiable goals:
+
+- "Add validation" → "Write tests for invalid inputs, then make them pass"
+- "Fix the bug" → "Write a test that reproduces it, then make it pass"
+- "Refactor X" → "Ensure tests pass before and after"
+
+For multi-step tasks, state a brief plan:
+
+1. [Step] → verify: [check]
+2. [Step] → verify: [check]
+3. [Step] → verify: [check]
+
+Strong success criteria let you loop independently. Weak criteria ("make it work") require constant clarification.
+
+---
+
+# BiSheng C (BSC) — MUST READ before writing any .cbs code
+
+## Pointer Qualifier Grammar (CRITICAL)
+
+`_Owned` and `_Borrow` are **pointer qualifiers**, like `const`. They go AFTER `*`, NEVER before the type.
+
+Grammar: `base_type *qualifier variable_name`
+
+Think of it like `const`: you write `int *const p`, not `const int* p` for a const pointer.
+Same rule: `int *_Owned p`, not `_Owned int* p`.
+
+### Correct
+
+```c
+char *_Owned msg = (char *_Owned)malloc(14);
+int *_Owned p = (int *_Owned)malloc(sizeof(int));
+const int *_Borrow r = &_Const x;
+int *_Borrow mr = &_Mut y;
+free((void *_Owned)p);
+```
+
+### Wrong — causes compilation error: "unknown type name '_Owned'"
+
+```c
+_Owned char* msg = malloc(14);     // WRONG — _Owned is not a type
+_Borrow int* r = &_Const x;       // WRONG — _Borrow is not a type
+```
+
+**Self-check before returning BSC code**: if you wrote `_Owned T*` or `_Borrow T*`,
+rewrite to `T *_Owned`. The pattern is ALWAYS `T *_Owned`.
+
+## Quick Reference
+
+- Files: `.cbs` (source), `.hbs` (header). Compile: `clang file.cbs -o output`
+- `.c`/`.h` files can be compiled as BSC with `-x bsc` (or `-xbsc`, both work): `clang -x bsc file.c -o output`
+- `#include "bishengc_safety.hbs"` for safe APIs
+- Prefer `safe_malloc<T>(val)` (returns `T *_Owned`, no cast) and `safe_free((void *_Owned)p)`
+- Raw↔`_Owned` direct C casts are **forbidden even in `_Unsafe`**. Use the builtins:
+  - Raw → `_Owned`: `__take_from_raw(raw_ptr)` (after null-check if nullability-check is on)
+  - `_Owned` → raw: `__move_to_raw(owned_ptr)` (transfers ownership) OR `(T *)&_Mut *owned_ptr` (just borrows, keeps ownership)
+
+## BSC Project Compile Command
+
+**[FILL IN: how to compile and verify BSC files in THIS project]**
+
+Replace this block with your project's specifics. Examples:
+
+```
+Compiler: /path/to/bsc/bin/clang   (NOT system clang — BSC needs a custom build)
+Includes: -I/path/to/libcbs/src -I./include
+Verify:   make check-file FILE=<file>
+    # or: /path/to/bsc/bin/clang -I<includes> -x bsc <file> -fsyntax-only
+```
+
+If this section still says `[FILL IN: ...]`, **ASK the user** for the project's compile command before writing or editing any BSC code. The generic `clang <file> -fsyntax-only` below will fail for most projects (wrong compiler, missing include flags).
+
+## Code Verification
+
+After writing or editing any `.cbs`/`.hbs` file (or `.c`/`.h` compiled with `-x bsc`), run the project's verify command from the section above. Fix all compiler errors before reporting the task complete.
+
+## LSP — Use Proactively
+
+BSC-aware clangd exposes ownership flow and live ranges. Before non-trivial changes to
+`_Owned`/`_Borrow` code, `hover` on the variable to see where it was moved, borrowed, or
+freed — don't guess from local context. For the full reference (availability probe,
+known clangd limitations, fallback-to-Grep rules), load `/bsc-lsp`.
+
+## When to Load Other Skills
+
+- Non-trivial BSC change (new struct, new `_Owned`/`_Borrow` signature, refactor crossing ownership timelines, `_Safe`/`_Unsafe` boundary decision) → load `/bsc-design` BEFORE planning.
+- Translating/porting C to BSC → load `/c-to-bsc` BEFORE starting. Changing file extensions alone is NOT a translation.
+
+## When to Delegate to the `bsc-planner` Agent
+
+Use the `bsc-planner` subagent (via the Agent tool) when planning a non-trivial BSC change that requires reading many `.cbs` files to understand ownership flow — refactors, new APIs, cross-module impact analysis, anything that would burn main context. The agent is read-only and returns a plan; the main thread implements. Do NOT delegate for single-file edits, typo fixes, or borrow-checker errors on a known function — handle those directly.
+
+## When to Invoke `bsc-learn` (At Session End)
+
+After a non-trivial BSC coding session — any session where you modified or created `.cbs`/`.hbs` files, hit borrow-checker or ownership errors, translated C to BSC, or debugged destructor/move semantics — invoke `bsc-learn` via the Agent tool.
+
+Pass it:
+1. A brief summary of the main issues you encountered (what the checker rejected, what took iteration, what was surprising).
+2. The git commit range covering this session (e.g. `HEAD~3..HEAD` or specific SHAs).
+
+The agent reads the diff and the existing skill files, then returns proposed skill improvements as text. Present the proposals to the user for approval before applying any edits. Do NOT apply edits autonomously.
+
+Skip `bsc-learn` for: sessions with only comment edits, single-line typo fixes, or no `.cbs` changes.
+# userEmail
+The user's email address is qq1105258717@gmail.com.
+# currentDate
+Today's date is 2026-06-02.
+
+      IMPORTANT: this context may or may not be relevant to your tasks. You should not respond to this context unless it is highly relevant to your task.
+</system-reminder>
+
+
+```
+### JSON Structure (minimal)
+
+```json
+{
+  "model": "claude-opus-4-8",
+  "messages": [
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "<<< see User Message above >>>"
+        }
+      ]
+    }
+  ]
+}
+```
+
+# HTTP Response
+
+```http
+HTTP/1.1 200 OK
+```
+
+## Headers
+
+```http
+Date: Tue, 02 Jun 2026 09:33:55 GMT
+Content-Type: text/event-stream; charset=utf-8
+Transfer-Encoding: chunked
+Connection: keep-alive
+Cache-Control: no-cache
+anthropic-ratelimit-unified-status: allowed
+anthropic-ratelimit-unified-5h-status: allowed
+anthropic-ratelimit-unified-5h-reset: 1780399200
+anthropic-ratelimit-unified-5h-utilization: 0.68
+anthropic-ratelimit-unified-7d-status: allowed
+anthropic-ratelimit-unified-7d-reset: 1780578000
+anthropic-ratelimit-unified-7d-utilization: 0.15
+anthropic-ratelimit-unified-representative-claim: five_hour
+anthropic-ratelimit-unified-fallback-percentage: 0.5
+anthropic-ratelimit-unified-fallback: available
+anthropic-ratelimit-unified-reset: 1780399200
+anthropic-ratelimit-unified-overage-disabled-reason: out_of_credits
+anthropic-ratelimit-unified-overage-status: rejected
+request-id: [REDACTED_REQ_ID]
+strict-transport-security: max-age=31536000; includeSubDomains; preload
+anthropic-organization-id: [REDACTED_ORG_ID]
+traceresponse: [REDACTED_TRACE_ID]
+Server: cloudflare
+vary: Accept-Encoding
+cf-cache-status: DYNAMIC
+set-cookie: [REDACTED_COOKIE]
+Content-Security-Policy: default-src 'none'; frame-ancestors 'none'
+X-Robots-Tag: none
+CF-RAY: a055756a4c69f9d0-SJC
+```
+
+**Chunk size**: `4f3a`
+
+# SSE Event Stream
+
+**Total events**: 78
+
+## [1] message_start
+
+- ID: `[REDACTED_MSG_ID]`  |  Model: `claude-opus-4-8`
+- Cache read: 57326  |  Cache created: 874 (1h)
+- Input: 2  |  Output (start): 8
+
+---
+## [2] content_block_start → **thinking** (index=0)
+
+---
+**[3] ping** (keepalive)
+
+**[4] thinking_delta** (+~50 tokens)
+
+**[5] thinking_delta** (+~150 tokens)
+
+**[6] thinking_delta** (+~100 tokens)
+
+**[7] thinking_delta** (+~100 tokens)
+
+**[8] thinking_delta** (+~100 tokens)
+
+**[9] thinking_delta** (+~100 tokens)
+
+**[10] thinking_delta** (+~100 tokens)
+
+**[11] thinking_delta** (+~150 tokens)
+
+**[12] thinking_delta** (+~50 tokens)
+
+**[13] thinking_delta** (+~100 tokens)
+
+**[14] thinking_delta** (+~100 tokens)
+
+**[15] thinking_delta** (+~100 tokens)
+
+**[16] signature_delta** (5136 chars)
+  `EoUeCmMIDhgCKkDk8RS/400G5epTQFIXYIomcNTh...7M1NxU17rVuxjN3gmDqhODcme+X/CGHMMwIYAQ==`
+
+## [17] content_block_stop (index=0)
+
+---
+## [18] content_block_start → **text** (index=1)
+
+**[19] text_delta** (chunk #1): `The BSC compiler works (`/home/user/project/llvm-project/build/bin/clang`, B`
+
+**[20] text_delta** (chunk #2): `iSheng C based on clang 15) and the existing string library compiles cleanly. I now`
+
+**[21] text_delta** (chunk #3): ` understand the project: a `struct String` library using the INVALID-sentinel `
+
+**[22] text_delta** (chunk #4): `ownership pattern, with a layered safe/unsafe split and dual-build (BSC + standard C).`
+
+**[23] text_delta** (chunk #5): `. An FTP server (RFC 959) is genuinely a multi-subsystem thing:`
+
+---
+**[24] ping** (keepalive)
+
+**[25] text_delta** (chunk #6): `en/accept on the control port, plus a separate data connection (PASV/PORT)`
+
+**[26] text_delta** (chunk #7): `)** — parse commands (USER, PASS, PWD, CWD, LIST, RETR, STOR, TYPE, QUIT…`
+
+**[27] text_delta** (chunk #8): `) and format 3-digit reply codes`
+
+**[28] text_delta** (chunk #9): `ection`
+
+**[29] text_delta** (chunk #10): `ystem access** — open/read/write/stat, path resolution`
+
+**[30] text_delta** (chunk #11): ` one spec. The natural BSC angle is that all the`
+
+**[31] text_delta** (chunk #12): ` sockets/files/buffers become `_Owned` resources with expl`
+
+**[32] text_delta** (chunk #13): `icit destructors, and your `String` library handles all the`
+
+**[33] text_delta** (chunk #14): ` command/response text. We'll likely build an MVP first, then lay`
+
+**[34] text_delta** (chunk #15): `er on features.`
+
+
+### Reconstructed text block
+
+```
+The BSC compiler works (`/home/user/project/llvm-project/build/bin/clang`, BiSheng C based on clang 15) and the existing string library compiles cleanly. I now understand the project: a `struct String` library using the INVALID-sentinel ownership pattern, with a layered safe/unsafe split and dual-build (BSC + standard C).
+
+Before we design, a scope note. An FTP server (RFC 959) is genuinely a multi-subsystem thing:
+
+- **Networking** — TCP listen/accept on the control port, plus a separate data connection (PASV/PORT)
+- **Protocol interpreter (PI)** — parse commands (USER, PASS, PWD, CWD, LIST, RETR, STOR, TYPE, QUIT…) and format 3-digit reply codes
+- **Data transfer (DTP)** — stream files and directory listings over the data connection
+- **Session/auth state** — per-client login state, current directory
+- **Filesystem access** — open/read/write/stat, path resolution
+
+That's too much for one spec. The natural BSC angle is that all the sockets/files/buffers become `_Owned` resources with explicit destructors, and your `String` library handles all the command/response text. We'll likely build an MVP first, then layer on features.
+
+Let me ask a few scoping questions to anchor the design.
+```
+## [35] content_block_stop (index=1)
+
+---
+## [36] content_block_start → **tool_use**`AskUserQuestion`
+
+**[37] input_json_delta** (partial #1): `...`
+
+**[38] input_json_delta** (partial #2): `{"questions": [{"question":"这个 FTP 服务器的...`
+
+**[39] input_json_delta** (partial #3): `首要目标是什么?(决定了我们在「真实可...`
+
+**[40] input_json_delta** (partial #4)
+
+**[41] input_json_delta** (partial #5)
+
+**[42] input_json_delta** (partial #6)
+
+**[43] input_json_delta** (partial #7)
+
+**[44] input_json_delta** (partial #8)
+
+**[45] input_json_delta** (partial #9)
+
+**[46] input_json_delta** (partial #10)
+
+**[47] input_json_delta** (partial #11)
+
+**[48] input_json_delta** (partial #12)
+
+**[49] input_json_delta** (partial #13)
+
+**[50] input_json_delta** (partial #14)
+
+**[51] input_json_delta** (partial #15)
+
+**[52] input_json_delta** (partial #16)
+
+**[53] input_json_delta** (partial #17)
+
+**[54] input_json_delta** (partial #18)
+
+**[55] input_json_delta** (partial #19)
+
+**[56] input_json_delta** (partial #20)
+
+**[57] input_json_delta** (partial #21)
+
+**[58] input_json_delta** (partial #22)
+
+**[59] input_json_delta** (partial #23)
+
+**[60] input_json_delta** (partial #24)
+
+**[61] input_json_delta** (partial #25)
+
+**[62] input_json_delta** (partial #26)
+
+**[63] input_json_delta** (partial #27)
+
+**[64] input_json_delta** (partial #28)
+
+**[65] input_json_delta** (partial #29)
+
+**[66] input_json_delta** (partial #30)
+
+**[67] input_json_delta** (partial #31)
+
+**[68] input_json_delta** (partial #32)
+
+**[69] input_json_delta** (partial #33)
+
+**[70] input_json_delta** (partial #34)
+
+**[71] input_json_delta** (partial #35)
+
+**[72] input_json_delta** (partial #36)
+
+**[73] input_json_delta** (partial #37): `张用户名→密码表,可多用户,但仍不接触系统 /etc/pass...`
+
+**[74] input_json_delta** (partial #38): `wd。"}]}]...`
+
+**[75] input_json_delta** (partial #39): `}...`
+
+
+### Reconstructed tool input
+
+```json
+{
+  "questions": [
+    {
+      "question": "这个 FTP 服务器的首要目标是什么?(决定了我们在「真实可用」和「展示 BSC 所有权安全」之间如何取舍)",
+      "header": "首要目标",
+      "multiSelect": false,
+      "options": [
+        {
+          "label": "展示 BSC 所有权安全",
+          "description": "重点是用 BSC 的 _Owned/_Borrow 安全地建模 socket/文件/缓冲区资源,作为语言能力演示。功能可裁剪,代码清晰、可验证最重要。"
+        },
+        {
+          "label": "做一个真正能用的 FTP 服务器",
+          "description": "目标是能用真实 FTP 客户端(如 ftp/lftp/FileZilla)连接并传输文件,功能完整度优先。"
+        },
+        {
+          "label": "两者兼顾,MVP 起步",
+          "description": "先做一个能被真实客户端连接并完成基本下载的最小可用版本,同时充分体现 BSC 所有权建模,后续再扩展。"
+        }
+      ]
+    },
+    {
+      "question": "功能范围:第一版需要支持哪些 FTP 命令?",
+      "header": "命令范围",
+      "multiSelect": false,
+      "options": [
+        {
+          "label": "只读(浏览+下载)",
+          "description": "USER/PASS、PWD、CWD、CDUP、LIST、TYPE、PASV、RETR、QUIT。客户端可登录、浏览目录、下载文件,但不能上传/删除。最小且安全。"
+        },
+        {
+          "label": "读写(完整文件操作)",
+          "description": "在只读基础上增加 STOR(上传)、DELE、MKD、RMD、RNFR/RNTO。功能完整但 _Unsafe 文件写入面更大。"
+        },
+        {
+          "label": "最小验证集",
+          "description": "只做 USER/PASS、PWD、TYPE、PASV、LIST、QUIT —— 能登录并列目录,先把网络/数据连接/所有权骨架跑通。"
+        }
+      ]
+    },
+    {
+      "question": "并发模型:如何处理多个客户端连接?",
+      "header": "并发模型",
+      "multiSelect": false,
+      "options": [
+        {
+          "label": "单客户端顺序处理",
+          "description": "一次只服务一个连接,处理完再 accept 下一个。最简单,所有权时间线清晰,适合演示。"
+        },
+        {
+          "label": "fork 每连接一进程",
+          "description": "每个新连接 fork 一个子进程。经典 FTP 做法,进程隔离使所有权天然独立,但引入 fork 的 _Unsafe 面。"
+        },
+        {
+          "label": "先单客户端,后续再说",
+          "description": "第一版只做单客户端,把并发留到以后的迭代。"
+        }
+      ]
+    },
+    {
+      "question": "认证方式:如何处理登录?",
+      "header": "认证",
+      "multiSelect": false,
+      "options": [
+        {
+          "label": "匿名 + 单一硬编码账户",
+          "description": "接受 anonymous,或一个写死在配置里的用户名/密码。够用且简单,不碰系统账户。"
+        },
+        {
+          "label": "仅匿名",
+          "description": "任何 USER/PASS 都接受(或只接受 anonymous),不做真实校验。最简单。"
+        },
+        {
+          "label": "硬编码账户列表",
+          "description": "代码/配置里维护一小张用户名→密码表,可多用户,但仍不接触系统 /etc/passwd。"
+        }
+      ]
+    }
+  ]
+}
+```
+## [76] content_block_stop (index=2)
+
+---
+## [77] message_delta
+
+- Stop reason: `tool_use`
+- Output tokens: 2845  |  Thinking: 1273
+- Cache read: 57326  |  Created: 874
+
+---
+## [78] message_stop
+
+---
+**Stream terminator**: `0`

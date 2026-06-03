@@ -44,7 +44,7 @@ Claude Code 将 `CLAUDE.md` 的内容包装在 `<system-reminder>` 标签中，�
   "content": [
     {
       "type": "text",
-      "text": "<system-reminder>\nAs you answer the user's questions, you can use the following context:\n# claudeMd\nCodebase and user instructions are shown below...\n\nContents of /home/rbtest0034/test/cc_test/bsc_str_lib-master/CLAUDE.md:\n\n# Working Principles\n## 1. Think Before Coding\n...\n## When to Load Other Skills\n- Non-trivial BSC change → load `/bsc-design` BEFORE planning.\n- Translating/porting C to BSC → load `/c-to-bsc` BEFORE starting.\n...\n"
+      "text": "<system-reminder>\nAs you answer the user's questions, you can use the following context:\n# claudeMd\nCodebase and user instructions are shown below...\n\nContents of /home/user/project/bsc_str_lib-master/CLAUDE.md:\n\n# Working Principles\n## 1. Think Before Coding\n...\n## When to Load Other Skills\n- Non-trivial BSC change → load `/bsc-design` BEFORE planning.\n- Translating/porting C to BSC → load `/c-to-bsc` BEFORE starting.\n...\n"
     }
   ]
 }
@@ -65,7 +65,7 @@ Claude Code 将 `CLAUDE.md` 的内容包装在 `<system-reminder>` 标签中，�
 },
 {
   "type": "text",
-  "text": "Base directory for this skill: /home/rbtest0034/test/cc_test/bsc_str_lib-master/.claude/skills/bsc-design\n\n# BiSheng C Design Skill\n\nBSC is not just \"C with annotations\" — the ownership system changes how APIs are shaped.\n..."
+  "text": "Base directory for this skill: /home/user/project/bsc_str_lib-master/.claude/skills/bsc-design\n\n# BiSheng C Design Skill\n\nBSC is not just \"C with annotations\" — the ownership system changes how APIs are shaped.\n..."
 }
 ```
 
@@ -101,7 +101,7 @@ Claude Code 的 assistant 响应使用 Anthropic 原生的 `tool_use` content bl
 ```json
 {
   "type": "tool_use",
-  "id": "toolu_01KXBHWyEPgy4SNFyERnNhxL",
+  "id":"[REDACTED_TOOL_ID]",
   "name": "Skill",
   "input": {
     "skill": "superpowers:brainstorming"
@@ -202,7 +202,7 @@ OpenCode 对 `/bsc-design` 命令的处理方式与 Claude Code **显著不同**
 
 ```json
 {
-  "text": "<auto-slash-command>\n# /bsc-design Command\n\n**Description**: (opencode-project - Skill) BiSheng C design and architecture decisions...\n**User Arguments**: 帮我基于此项目 继续开发出bsc的ftp服务器需求 \n**Scope**: skill\n\n---\n\n## Command Instructions\n\n<skill-instruction>\nBase directory for this skill: /home/rbtest0034/test/bsc_str_lib-master/.opencode/skills/bsc-design/\n\n# BiSheng C Design Skill\n[skill 全文...]\n</skill-instruction>\n</auto-slash-command>"
+  "text": "<auto-slash-command>\n# /bsc-design Command\n\n**Description**: (opencode-project - Skill) BiSheng C design and architecture decisions...\n**User Arguments**: 帮我基于此项目 继续开发出bsc的ftp服务器需求 \n**Scope**: skill\n\n---\n\n## Command Instructions\n\n<skill-instruction>\nBase directory for this skill: /home/user/project/bsc_str_lib-master/.opencode/skills/bsc-design/\n\n# BiSheng C Design Skill\n[skill 全文...]\n</skill-instruction>\n</auto-slash-command>"
 }
 ```
 
@@ -210,7 +210,7 @@ OpenCode 对 `/bsc-design` 命令的处理方式与 Claude Code **显著不同**
 
 ```json
 {
-  "text": "<skill-instruction>\nBase directory for this skill: /home/rbtest0034/test/bsc_str_lib-master/.opencode/skills/bsc-design/\n\n# BiSheng C Design Skill\n[skill 全文...]\n</skill-instruction>\n\n<user-request>\n帮我基于此项目 继续开发出bsc的ftp服务器需求 \n</user-request>"
+  "text": "<skill-instruction>\nBase directory for this skill: /home/user/project/bsc_str_lib-master/.opencode/skills/bsc-design/\n\n# BiSheng C Design Skill\n[skill 全文...]\n</skill-instruction>\n\n<user-request>\n帮我基于此项目 继续开发出bsc的ftp服务器需求 \n</user-request>"
 }
 ```
 

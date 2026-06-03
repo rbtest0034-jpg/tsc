@@ -1,0 +1,3972 @@
+
+################################################################################
+# 文件(FILE): /home/user/data/cc.req
+################################################################################
+
+================================================================================
+请求 (REQUEST)
+================================================================================
+
+POST /v1/messages?beta=true HTTP/1.1
+接受类型(Accept): application/json
+授权(Authorization): Bearer [REDACTED_ANTHROPIC_API_KEY]
+内容类型(Content-Type): application/json
+用户代理(User-Agent): claude-cli/2.1.160 (external, cli)
+Claude-Code-会话ID(X-Claude-Code-Session-Id): [REDACTED_UUID]
+Stainless-架构(X-Stainless-Arch): x64
+Stainless-语言(X-Stainless-Lang): js
+Stainless-操作系统(X-Stainless-OS): Linux
+Stainless-包版本(X-Stainless-Package-Version): 0.94.0
+Stainless-重试次数(X-Stainless-Retry-Count): 0
+Stainless-运行时(X-Stainless-Runtime): node
+Stainless-运行时版本(X-Stainless-Runtime-Version): v24.3.0
+Stainless-超时(X-Stainless-Timeout): 600
+Anthropic-Beta功能(anthropic-beta): claude-code-20250219,oauth-2025-04-20,context-1m-2025-08-07,interleaved-thinking-2025-05-14,redact-thinking-2026-02-12,thinking-token-count-2026-05-13,context-management-2025-06-27,prompt-caching-scope-2026-01-05,mid-conversation-system-2026-04-07,advisor-tool-2026-03-01,advanced-tool-use-2025-11-20,effort-2025-11-24,extended-cache-ttl-2025-04-11,cache-diagnosis-2026-04-07
+Anthropic-危险浏览器直连(anthropic-dangerous-direct-browser-access): true
+Anthropic-版本(anthropic-version): 2023-06-01
+应用标识(x-app): cli
+客户端请求ID(x-client-request-id): [REDACTED_UUID]
+连接(Connection): keep-alive
+主机(Host): api.anthropic.com
+接受编码(Accept-Encoding): gzip, deflate, br, zstd
+内容长度(Content-Length): 155563
+
+{
+  "模型": "claude-opus-4-8",
+  "消息列表": [
+    {
+      "角色": "user",
+      "内容": [
+        {
+          "类型": "text",
+          "文本": "<system-reminder>
+As you answer the user's questions, you can use the following context:
+# claudeMd
+Codebase and user instructions are shown below. Be sure to adhere to these instructions. IMPORTANT: These instructions OVERRIDE any default behavior and you MUST follow them exactly as written.
+
+Contents of /home/user/project/bsc_str_lib-master/CLAUDE.md (project instructions, checked into the codebase):
+
+# Working Principles
+
+## 1. Think Before Coding
+
+Don't assume. Don't hide confusion. Surface tradeoffs.
+
+Before implementing:
+
+- State your assumptions explicitly. If uncertain, ask.
+- If multiple interpretations exist, present them — don't pick silently.
+- If a simpler approach exists, say so. Push back when warranted.
+- If something is unclear, stop. Name what's confusing. Ask.
+
+## 2. Simplicity First
+
+Minimum code that solves the problem. Nothing speculative.
+
+- No features beyond what was asked.
+- No abstractions for single-use code.
+- No \"flexibility\" or \"configurability\" that wasn't requested.
+- No error handling for impossible scenarios.
+- If you write 200 lines and it could be 50, rewrite it.
+
+Ask yourself: \"Would a senior engineer say this is overcomplicated?\" If yes, simplify.
+
+## 3. Surgical Changes
+
+Touch only what you must. Clean up only your own mess.
+
+When editing existing code:
+
+- Don't \"improve\" adjacent code, comments, or formatting.
+- Don't refactor things that aren't broken.
+- Match existing style, even if you'd do it differently.
+- If you notice unrelated dead code, mention it — don't delete it.
+
+When your changes create orphans:
+
+- Remove imports/variables/functions that YOUR changes made unused.
+- Don't remove pre-existing dead code unless asked.
+
+The test: every changed line should trace directly to the user's request.
+
+## 4. Goal-Driven Execution
+
+Define success criteria. Loop until verified.
+
+Transform tasks into verifiable goals:
+
+- \"Add validation\" → \"Write tests for invalid inputs, then make them pass\"
+- \"Fix the bug\" → \"Write a test that reproduces it, then make it pass\"
+- \"Refactor X\" → \"Ensure tests pass before and after\"
+
+For multi-step tasks, state a brief plan:
+
+1. [Step] → verify: [check]
+2. [Step] → verify: [check]
+3. [Step] → verify: [check]
+
+Strong success criteria let you loop independently. Weak criteria (\"make it work\") require constant clarification.
+
+---
+
+# BiSheng C (BSC) — MUST READ before writing any .cbs code
+
+## Pointer Qualifier Grammar (CRITICAL)
+
+`_Owned` and `_Borrow` are **pointer qualifiers**, like `const`. They go AFTER `*`, NEVER before the type.
+
+Grammar: `base_type *qualifier variable_name`
+
+Think of it like `const`: you write `int *const p`, not `const int* p` for a const pointer.
+Same rule: `int *_Owned p`, not `_Owned int* p`.
+
+### Correct
+
+```c
+char *_Owned msg = (char *_Owned)malloc(14);
+int *_Owned p = (int *_Owned)malloc(sizeof(int));
+const int *_Borrow r = &_Const x;
+int *_Borrow mr = &_Mut y;
+free((void *_Owned)p);
+```
+
+### Wrong — causes compilation error: \"unknown type name '_Owned'\"
+
+```c
+_Owned char* msg = malloc(14);     // WRONG — _Owned is not a type
+_Borrow int* r = &_Const x;       // WRONG — _Borrow is not a type
+```
+
+**Self-check before returning BSC code**: if you wrote `_Owned T*` or `_Borrow T*`,
+rewrite to `T *_Owned`. The pattern is ALWAYS `T *_Owned`.
+
+## Quick Reference
+
+- Files: `.cbs` (source), `.hbs` (header). Compile: `clang file.cbs -o output`
+- `.c`/`.h` files can be compiled as BSC with `-x bsc` (or `-xbsc`, both work): `clang -x bsc file.c -o output`
+- `#include \"bishengc_safety.hbs\"` for safe APIs
+- Prefer `safe_malloc<T>(val)` (returns `T *_Owned`, no cast) and `safe_free((void *_Owned)p)`
+- Raw↔`_Owned` direct C casts are **forbidden even in `_Unsafe`**. Use the builtins:
+  - Raw → `_Owned`: `__take_from_raw(raw_ptr)` (after null-check if nullability-check is on)
+  - `_Owned` → raw: `__move_to_raw(owned_ptr)` (transfers ownership) OR `(T *)&_Mut *owned_ptr` (just borrows, keeps ownership)
+
+## BSC Project Compile Command
+
+**[FILL IN: how to compile and verify BSC files in THIS project]**
+
+Replace this block with your project's specifics. Examples:
+
+```
+Compiler: /path/to/bsc/bin/clang   (NOT system clang — BSC needs a custom build)
+Includes: -I/path/to/libcbs/src -I./include
+Verify:   make check-file FILE=<file>
+    # or: /path/to/bsc/bin/clang -I<includes> -x bsc <file> -fsyntax-only
+```
+
+If this section still says `[FILL IN: ...]`, **ASK the user** for the project's compile command before writing or editing any BSC code. The generic `clang <file> -fsyntax-only` below will fail for most projects (wrong compiler, missing include flags).
+
+## Code Verification
+
+After writing or editing any `.cbs`/`.hbs` file (or `.c`/`.h` compiled with `-x bsc`), run the project's verify command from the section above. Fix all compiler errors before reporting the task complete.
+
+## LSP — Use Proactively
+
+BSC-aware clangd exposes ownership flow and live ranges. Before non-trivial changes to
+`_Owned`/`_Borrow` code, `hover` on the variable to see where it was moved, borrowed, or
+freed — don't guess from local context. For the full reference (availability probe,
+known clangd limitations, fallback-to-Grep rules), load `/bsc-lsp`.
+
+## When to Load Other Skills
+
+- Non-trivial BSC change (new struct, new `_Owned`/`_Borrow` signature, refactor crossing ownership timelines, `_Safe`/`_Unsafe` boundary decision) → load `/bsc-design` BEFORE planning.
+- Translating/porting C to BSC → load `/c-to-bsc` BEFORE starting. Changing file extensions alone is NOT a translation.
+
+## When to Delegate to the `bsc-planner` Agent
+
+Use the `bsc-planner` subagent (via the Agent tool) when planning a non-trivial BSC change that requires reading many `.cbs` files to understand ownership flow — refactors, new APIs, cross-module impact analysis, anything that would burn main context. The agent is read-only and returns a plan; the main thread implements. Do NOT delegate for single-file edits, typo fixes, or borrow-checker errors on a known function — handle those directly.
+
+## When to Invoke `bsc-learn` (At Session End)
+
+After a non-trivial BSC coding session — any session where you modified or created `.cbs`/`.hbs` files, hit borrow-checker or ownership errors, translated C to BSC, or debugged destructor/move semantics — invoke `bsc-learn` via the Agent tool.
+
+Pass it:
+1. A brief summary of the main issues you encountered (what the checker rejected, what took iteration, what was surprising).
+2. The git commit range covering this session (e.g. `HEAD~3..HEAD` or specific SHAs).
+
+The agent reads the diff and the existing skill files, then returns proposed skill improvements as text. Present the proposals to the user for approval before applying any edits. Do NOT apply edits autonomously.
+
+Skip `bsc-learn` for: sessions with only comment edits, single-line typo fixes, or no `.cbs` changes.
+# userEmail
+The user's email address is qq1105258717@gmail.com.
+# currentDate
+Today's date is 2026-06-02.
+
+      IMPORTANT: this context may or may not be relevant to your tasks. You should not respond to this context unless it is highly relevant to your task.
+</system-reminder>
+
+"
+        },
+        {
+          "类型": "text",
+          "文本": "<command-message>bsc-design</command-message>
+<command-name>/bsc-design</command-name>
+<command-args>帮我基于此项目 继续开发出bsc的ftp服务器需求</command-args>
+"
+        },
+        {
+          "类型": "text",
+          "文本": "Base directory for this skill: /home/user/project/bsc_str_lib-master/.claude/skills/bsc-design
+
+# BiSheng C Design Skill
+
+BSC is not just \"C with annotations\" — the ownership system changes how APIs are shaped.
+This skill covers design decisions you face when **starting from a blank file**, not when
+porting existing C.
+
+## 1. Rules of Thumb (read this first)
+
+Eight rules to consult when designing any BSC API. If you only remember one thing,
+remember **Rule 2**.
+
+### Rule 1 — Return values, borrow arguments
+Return `_Owned` by value; take `_Borrow` as arguments. Only take `_Owned` arguments when
+the function truly **consumes** (moves) the value (e.g. `Vec::push`, `set_string`).
+
+```c
+// GOOD: caller keeps ownership, function borrows
+_Safe String format_greeting(const String* _Borrow name);
+
+// BAD: caller must move a value it probably still wants
+_Safe String format_greeting(String name);
+```
+
+### Rule 2 — Make the `_Unsafe` surface as small as possible
+Don't mark whole functions `_Unsafe` just because one line needs it. Wrap the minimum
+with `_Unsafe { ... }` and keep the function's interface `_Safe`. An `_Unsafe` interface
+is **contagious** — every caller pays the cost.
+
+```c
+/* GOOD: interface _Safe, only the libc call is _Unsafe */
+_Safe size_t strlen_via_libc(const char *_Borrow _ArrayElem s) {
+    size_t n = 0;
+    _Unsafe { n = strlen(s); }
+    return n;
+}
+
+/* BAD: whole function is _Unsafe for one line's sake */
+_Unsafe size_t strlen_via_libc(const char *s) {
+    return strlen(s);
+}
+```
+
+### Rule 3 — Choose `T` vs `T *_Owned` deliberately
+
+This is a real design decision, not a default. Both are valid; pick based on the type's
+size, lifetime, and use sites.
+
+**Return `struct T` (by value) when:**
+- The type is **small to medium** (~< few hundred bytes) — moves are cheap.
+- The caller will use it locally and let `name_free` consume it at scope exit.
+- You want zero-allocation construction.
+
+```c
+_Safe struct String str_new(void);                       /* small, local use */
+```
+
+**Return `T *_Owned` (raw owned pointer) when:**
+- The type is **large** — pointer-move is `O(1)`, value-move copies bytes.
+- The result must be **nullable** explicitly without an INVALID-sentinel.
+- The caller's lifetime model needs an explicit pointer hand-off.
+
+For most types in this subset, value-return + INVALID-sentinel (see `bsc-invalid-sentinel`) covers
+the nullability need and avoids an extra indirection.
+
+### Rule 4 — Many `_Const` readers OR one `_Mut` writer (never both)
+
+`_Const` borrows compose: any number of immutable borrows can coexist on the same value.
+What the checker forbids is **overlapping a `_Mut` with anything else** — another `_Mut`,
+or any `_Const`.
+
+```c
+// FINE: many readers, no writer
+const T* _Borrow r1 = &_Const x;
+const T* _Borrow r2 = &_Const x;
+const T* _Borrow r3 = &_Const x;
+read(r1); read(r2); read(r3);   // all OK
+
+// BAD: writer overlaps reader
+const T* _Borrow r = &_Const x;
+T* _Borrow w = &_Mut x;          // error: r is still live
+modify(w);
+
+// BAD: two writers overlap
+T* _Borrow w1 = &_Mut x;
+T* _Borrow w2 = &_Mut x;          // error: w1 is still live
+```
+
+**Design implication:** if your API needs multiple readers, take `const T* _Borrow` and
+pass freely. If it needs to mutate, take `T* _Borrow` (mut) and ensure no other borrow is
+live during the call. If you find yourself wanting overlapping `_Mut` borrows, the design
+is wrong — restructure.
+
+```c
+// COMMON DESIGN ERROR: tries to mut-borrow `val` twice
+JSON_Object* _Borrow obj = val.get_object();   // mut borrow #1
+val.validate(&_Mut schema);                     // mut borrow #2 — conflicts
+
+// FIX: scope the first borrow tightly
+{
+    JSON_Object* _Borrow obj = val.get_object();
+    obj->set_string(...);
+}   // borrow #1 ends here
+val.validate(&_Mut schema);   // now OK
+```
+
+### Rule 5 — By-value destructor pattern
+For every plain struct that holds one or more `T *_Owned _ArrayElem` fields,
+write a destructor function that takes the struct by value and consumes each
+`_Owned` field via the project's `safe_free_*` wrapper.
+
+```c
+struct String {
+    char *_Owned _ArrayElem _Nullable data;
+    size_t len;
+    size_t cap;
+};
+
+_Safe void str_free(struct String s) {
+    safe_free_chars(s.data);   /* consumes s.data; s falls out cleanly */
+}
+```
+
+The destructor must be called explicitly on every code path — there is no
+auto-call at scope end.
+
+### Rule 6 — Free functions only
+Every operation is a free function taking either `struct T *_Borrow s` (read/mutate)
+or `struct T s` (consume/destroy). No method-like organisation exists at the
+language level; pick clear `name_op` prefixes (`str_push`, `str_find`, `str_free`)
+so call sites read naturally.
+
+```c
+_Safe size_t str_len(const struct String *_Borrow s);
+_Safe void   str_push(struct String *_Borrow s, char c);
+_Safe void   str_free(struct String s);
+```
+
+### Rule 7 — Pick the unsafe seam deliberately
+Every BSC library has at least one `_Unsafe` seam. Place it at the **boundary** where
+BSC's model doesn't match reality:
+
+- **FFI / system calls** (`fopen`, `read`, pointer arithmetic on buffers)
+- **Raw allocator wrappers** (`calloc`/`free` + `__take_array_from_raw` /
+  `__move_array_to_raw` inside one `_Unsafe` block per element type)
+- **Performance-critical hot paths** (where the checker would force unnecessary clones)
+
+Lookups that may miss are **not** a seam — return `T *_Borrow _Nullable` (compile-time
+nullability tracking keeps the call site `_Safe`). See Rule 8.
+
+Never put the seam in the middle of business logic.
+
+### Rule 8 — Prefer `_Nonnull`; reach for `_Nullable` only when \"absent\" is real
+
+`_Owned` and `_Borrow` default to `_Nonnull`. Keep them that way unless the API genuinely
+has a no-result/optional/absent case to represent. `_Nullable` forces every use site to
+null-check before deref — choosing it when the pointer is never actually null just adds
+caller burden for no benefit.
+
+**Keep default `_Nonnull`** when:
+- The parameter is required (no \"absent input\" case)
+- The return is always produced when the function returns successfully
+- The struct field is always populated after construction
+
+**Reach for `_Nullable`** when:
+- Allocation may fail and you surface that: `T *_Owned _Nullable try_alloc(size_t)`
+- Cleanup paths hold a pointer that may not have been set: `Node *_Owned _Nullable item = nullptr;`
+- A struct field is legitimately optional
+- A setter accepts \"clear\" as a valid input: `void set_cache(Cache *_Owned _Nullable c)`
+
+```c
+// GOOD — Nonnull by default; caller doesn't null-check
+_Safe void render(const Canvas *_Borrow c, const Frame *_Borrow f);
+
+// GOOD — allocation may fail, nullable surfaces it
+_Safe Buffer *_Owned _Nullable try_create_buffer(size_t n);
+
+// BAD — declared _Nullable out of caution; callers null-check for no reason
+_Safe void render(const Canvas *_Borrow _Nullable c, const Frame *_Borrow _Nullable f);
+```
+
+Changing a pointer's nullability (Nonnull ↔ Nullable) on an existing API is a **breaking
+change** — every caller's null-check assumption shifts. Decide at design time, not patch time.
+
+> For compile-time nullability tracking mechanics and null-check patterns, see `bsc-nullability` Skill.
+
+### Rule 9 — Concentrate all `_Unsafe` into named semantic helpers; public API is zero-`_Unsafe`
+
+Rule 2 applies to individual functions. At the **module level**, apply it one
+level up: collect every raw memory operation into a dedicated `static _Safe`
+helper, each containing exactly one `_Unsafe` block for one semantic operation
+(raw view, raw copy, raw compare, free-through-borrow, etc.). Every public
+function is then composed entirely from these helpers with no `_Unsafe` of its
+own.
+
+Per-byte read/write through a `*_Borrow` does NOT need a helper at all — the
+`_Owned _ArrayElem` subscript `s->data[i]` works directly in `_Safe` code (see
+`bsc-ownership` §8). Helpers are only needed for operations that touch raw
+memory in ways the safe zone forbids (memcpy/memcmp/memmove, `free` of the
+underlying buffer, raw pointer arithmetic).
+
+The cleanest layering uses a two-tier split:
+
+- **Bottom tier** (`bsc_str_safe.cbs`): wrappers over `<string.h>` / `<stdlib.h>`
+  that take `char *_Borrow _ArrayElem` parameters and contain one minimal
+  `_Unsafe` each. They are independent of any particular struct.
+- **Top tier** (`bsc_str.cbs`): `static _Safe` helpers that hand-off to the
+  bottom tier via `&_Mut s->data[offset]` / `&_Const s->data[offset]`. **Embed
+  the offset in the subscript at the borrow site** so the wrapper doesn't need
+  an explicit offset argument.
+
+```c
+/* bottom tier — takes a borrow at the exact location, no offset param needed */
+_Safe void safe_memcpy_into(char *_Borrow _ArrayElem dst, const char *src, size_t n) {
+    _Unsafe { char *raw = (char *)&_Mut *dst; memcpy(raw, src, n); }
+}
+_Safe int safe_memcmp_arr(const char *_Borrow _ArrayElem a,
+                          const char *_Borrow _ArrayElem b, size_t n) {
+    int r;
+    _Unsafe {
+        const char *ra = (const char *)&_Const *a;
+        const char *rb = (const char *)&_Const *b;
+        r = memcmp(ra, rb, n);
+    }
+    return r;
+}
+/* exception — memmove inside one buffer takes one borrow + two offsets,
+ * because the borrow checker rejects two simultaneous &_Mut into the same buffer */
+_Safe void safe_memmove_within(char *_Borrow _ArrayElem buf,
+                               size_t dst_off, size_t src_off, size_t n) {
+    _Unsafe { char *raw = (char *)&_Mut *buf; memmove(raw + dst_off, raw + src_off, n); }
+}
+
+/* top tier — zero _Unsafe; offset goes into the subscript */
+static _Safe void str__write_raw(struct String *_Borrow s, size_t offset,
+                                 const char *src, size_t n) {
+    safe_memcpy_into(&_Mut s->data[offset], src, n);
+}
+static _Safe int str__cmpn(const struct String *_Borrow a,
+                           const struct String *_Borrow b, size_t n) {
+    return safe_memcmp_arr(&_Const a->data[0], &_Const b->data[0], n);
+}
+
+/* public API — zero _Unsafe; subscript reads/writes are inlined */
+_Safe void str_to_upper(struct String *_Borrow s) {
+    for (size_t i = 0; i < s->len; i++) {
+        char c = s->data[i];                                   /* direct subscript */
+        if (c >= 'a' && c <= 'z') s->data[i] = (char)(c - 'a' + 'A');
+    }
+}
+```
+
+Benefits of this factoring:
+
+- **Auditability**: the full `_Unsafe` surface of the module is the list of
+  helpers. An auditor can read ~8 short functions and cover all unsafe code.
+- **Testability**: each helper has one responsibility and can be exercised
+  through the public API that calls it.
+- **Composition safety**: public functions are fully `_Safe` — they can be
+  called from any safe context, and their callers do not become `_Unsafe` just
+  because the implementation touches raw memory.
+- **Easy extension**: adding a new public function means writing safe code only;
+  the set of raw operations is already enumerated.
+
+---
+
+## 2. Designing Types
+
+### Choose the type shape
+
+| Your type has... | Use |
+|---|---|
+| Plain data (no heap pointers, no cleanup) | Plain `struct` with scalar fields only |
+| One heap buffer of a single element type, supports `[]` | Plain `struct` with `T *_Owned _ArrayElem _Nullable` field (see `bsc-ownership` §7.5) + `name_free` consumer |
+| Multiple heap buffers | Plain struct with several `T *_Owned _ArrayElem` fields; the `name_free` consumer must release each |
+| A closed set of variants | Plain `struct` with a tag enum + one field per variant (all variants always initialised; destructor frees them all). |
+| **Large inline data** (≥ a few hundred bytes of inline fields/arrays) | Heap-box the whole struct — see \"Large structs\" below |
+
+### Large structs — heap-box rather than by-value
+
+The by-value handle pattern is designed for **small handle structs** (typically
+3–6 scalar/pointer fields, ~24–64 bytes total). The `_Owned _ArrayElem` buffer
+lives on the heap; the handle just carries a pointer and some bookkeeping, so
+by-value passing and `name_free` consumption are cheap. clang's RVO/NRVO
+usually collapses these to a single store anyway.
+
+When the struct itself has large inline data (`int meta[1024]`, several inline
+sub-structs, dozens of fields), the by-value handle pattern stops being free.
+Heap-box the whole struct and pass an owned pointer instead.
+
+```c
+struct Big {
+    int    meta[64];
+    char   name[128];
+    size_t counts[16];
+    /* ... large body ... */
+};
+
+_Safe struct Big *_Owned _Nullable big_new(void) {
+    struct Big *raw;
+    _Unsafe { raw = (struct Big *)calloc(1, sizeof(struct Big)); }
+    if (raw == nullptr) return nullptr;
+    _Unsafe { return __take_from_raw(raw); }
+}
+
+_Safe void big_free(struct Big *_Owned _Nullable b) {
+    if (b == nullptr) return;
+    struct Big *_Owned nonnull = b;                 /* narrow */
+    _Unsafe { free(__move_to_raw(nonnull)); }
+}
+
+/* Operations take borrows; ownership only moves at construction / destruction. */
+_Safe int  big_get(const struct Big *_Borrow b, size_t i) { return b->meta[i]; }
+_Safe void big_set(struct Big *_Borrow b, size_t i, int v) { b->meta[i] = v; }
+```
+
+Callsite — `&_Mut *b` / `&_Const *b` to feed `_Borrow`-taking helpers:
+
+```c
+struct Big *_Owned _Nullable b = big_new();
+if (b == nullptr) return -1;
+big_set(&_Mut *b, 0, 42);
+int x = big_get(&_Const *b, 0);
+big_free(b);
+```
+
+The handle is now one pointer (8 bytes). Move semantics are still preserved —
+move of `struct Big *_Owned` is an 8-byte pointer move regardless of `Big`'s
+size. Failure stays expressible via `_Nullable + nullptr` (INVALID-sentinel at
+the pointer level instead of the struct level — see `bsc-invalid-sentinel`).
+
+#### Variant: wrap the owned pointer in a tiny handle struct
+
+If you want surface consistency with the rest of your `String`/`Vec`-style
+types (return-by-value, `name_free(name h)` consumer), wrap the owned pointer
+in a one-field handle:
+
+```c
+struct BigHandle {
+    struct Big *_Owned _Nullable inner;
+};
+_Safe struct BigHandle bigh_new(void)        { /* ... */ }
+_Safe void           bigh_free(struct BigHandle h) { /* by-value consumer */ }
+```
+
+The runtime cost is identical to the bare-pointer version (handle is still 8
+bytes). The benefit is type-level disambiguation between `struct BigHandle`
+and an arbitrary `struct Big *_Owned`, and the same compile-time field-leak
+detection that small handles get.
+
+#### Anti-pattern: `ensure_init` out-param for large structs
+
+A tempting \"no by-value copy\" alternative is to give the caller a
+`struct Big big;` on its stack and have a function fill it via
+`__attribute__((ensure_init))` + `*_Borrow`. **Do not do this for large
+structs.** The caller pays the full `sizeof(struct Big)` in stack frame —
+which is exactly the cost you were trying to avoid. `ensure_init` out-params
+are appropriate for small POD types (`int`, `struct Point`) where stack
+allocation is genuinely cheaper than a heap call, not for large structs.
+
+### Decision rule (large vs. small)
+
+| Struct shape | Use |
+|---|---|
+| Handle (`_Owned _ArrayElem` fields + a few scalars), total ≤ ~64 B | By-value handle. Don't optimise. |
+| Many fields but each small, total still ≤ ~128 B | By-value handle; trust RVO. |
+| Large inline arrays / nested big structs, total ≥ few hundred bytes | Heap-box: `struct Big *_Owned _Nullable` (optionally wrapped in a one-field handle struct). |
+| Used heavily across many borrowed call chains, by-value-return is rare | Heap-box, even if it's borderline-sized. The hot path is borrow-based, so the heap-alloc cost is paid once at construction. |
+
+### Tagged-struct cost for variant types
+
+A plain struct with `{tag, var_a, var_b, var_c}` keeps every variant's storage
+live at once. For variants holding heap buffers, the constructor must allocate
+each one (even if the active tag uses only one) so the destructor can free them
+all uniformly. Memory cost grows with the number of variants; accept the cost or
+restructure to avoid the union pattern.
+
+### Destructor (consumer-function) design
+
+The destructor is a free function that takes the struct by value and consumes
+every `_Owned` field. It is not auto-called; every code path must invoke it.
+
+For non-memory resources (file handles, sockets, locks), declare the resource
+field `_Owned` and re-declare the libc creator/destroyer as `_Safe` with
+ownership qualifiers (mixed-mode `_Safe` redeclaration — see `bsc-safe-zone`
+§5). The borrow checker then tracks the handle exactly like a heap buffer,
+preventing leaks and double-close at compile time.
+
+```c
+/* Mixed-mode _Safe redeclaration of libc — tells the borrow checker
+ * that fopen produces an owned resource and fclose consumes one. */
+_Safe FILE *_Owned _Nullable fopen(const char *_Borrow _ArrayElem path,
+                                   const char *_Borrow _ArrayElem mode);
+_Safe int fclose(FILE *_Owned fp);
+
+struct FileHandle {
+    FILE *_Owned _Nullable fp;   /* tracked as owned; null on closed state */
+};
+
+_Safe struct FileHandle filehandle_open(const char *_Borrow _ArrayElem path) {
+    return (struct FileHandle){ .fp = fopen(path, \"r\") };
+}
+
+_Safe void filehandle_close(struct FileHandle h) {
+    if (h.fp == nullptr) return;
+    FILE *_Owned fp = h.fp;          /* narrow nullable → nonnull */
+    (void)fclose(fp);                /* consumes fp; no _Unsafe needed */
+}
+```
+
+Cases that require an explicit destructor body:
+
+- Heap buffers held by `T *_Owned _ArrayElem` → call `safe_free_T(s.field)`.
+- Foreign resources (`FILE *`, sockets, locks) → declare the field `_Owned`
+  and use a `_Safe`-redeclared destroyer that consumes the `_Owned` value.
+- Side-effect logic (logging, notifying) before release.
+
+### One-line pass-through wrappers — `static inline` in the header
+
+For per-type wrappers whose body is a single call or expression — typically
+`name_free`, `name_is_valid`, `name_len`, the per-type `safe_calloc_T` /
+`safe_free_T` allocator pair, and similar trivial accessors — put the
+definition in the header as `static inline`:
+
+```c
+/* In the .hbs / .h header */
+static inline _Safe void str_free(struct String s) {
+    safe_free_chars(s.data);
+}
+
+static inline _Safe _Bool str_is_valid(const struct String *_Borrow s) {
+    return s->data != nullptr;
+}
+
+static inline _Safe size_t str_len(const struct String *_Borrow s) {
+    return s->len;
+}
+```
+
+Why `static inline` and not just `inline` or a regular non-inline function:
+
+- **`static inline` is the safe C99/C11 idiom for header-defined functions.**
+  Each translation unit gets its own copy if the call isn't inlined; the
+  compiler inlines at any optimisation level. No link-step coordination needed.
+- **Plain `inline` (no `static`)** requires an external definition somewhere
+  per the C99/C11 rules — easy to get wrong under dual-build with
+  `bsc_compat.h`, where the standard-C path may need it but the BSC path
+  inlines it. Avoid.
+- **Non-inline function in a .c**: works fine, but for one-liners the
+  wrapper's call/ret + 24-byte by-value copy is pure overhead at `-O0`,
+  and even at `-O2` you depend on cross-TU inlining or LTO. `static
+  inline` removes the dependency.
+
+When **not** to inline:
+
+- Body is ≥ 3 lines, has branches, or contains `_Unsafe { ... }` blocks
+  beyond a single statement. Inlining grows binary size at every callsite
+  without meaningful benefit; let the compiler decide via -O.
+- The wrapper has external linkage requirements (taken-address, function
+  pointer use, etc.). Keep it a regular `_Safe` function in the .c.
+
+Note this is **API hygiene, not performance optimisation**. On modern CPUs the
+call/ret cost of a per-call wrapper is invisible in real workloads; the reason
+to use `static inline` is that the wrapper is a notational convenience that
+ought to compile to the same code as inlining the body by hand. Verified to
+compile with `_Safe` (`_Safe static inline` and `static inline _Safe` both
+accepted); ownership / move / field-leak tracking is unaffected by inlining.
+
+---
+
+## 3. Designing APIs
+
+### Value-in, value-out vs. borrow-in, borrow-out
+
+```c
+// Pattern A: ownership transfer
+_Safe JSON_Object JSON_Object::new(void);            // produces owned value
+_Safe void Obj::set_value(Obj* _Borrow this, JSON_Value v);  // consumes `v`
+
+// Pattern B: read-only access
+_Safe const String* _Borrow Obj::get_name(const Obj* _Borrow this, size_t i);
+_Safe size_t Obj::get_count(const Obj* _Borrow this);
+
+// Pattern C: mutation via borrow
+_Safe void Obj::clear(Obj* _Borrow this);
+```
+
+**Rule:** read → `_Borrow this` + `_Borrow` returns. Mutate → `_Borrow this` (mut)
++ `void` return or status code. Construct → `_Owned` return, no `this`.
+
+### Returning `_Borrow` that depends on a local
+
+This bites everyone eventually. If you compute a local `String` and want to return a
+`_Borrow` to something looked up through it, the checker rejects it because the local
+dies at scope exit.
+
+**Three legitimate fixes:**
+
+1. **Restructure** — take the key by borrow from the caller:
+   ```c
+   _Safe T* _Borrow lookup(Table* _Borrow t, const String* _Borrow key);
+   ```
+
+2. **Recursion** — if the local is a transformation of an input, pass the transformed
+   value into a recursive call where its lifetime is self-contained.
+
+3. **Minimal `_Unsafe` seam** — for lookups that the checker can't model (hash-map hits),
+   cast through a raw pointer inside a tight `_Unsafe` block. Document why. (Parson's
+   `dotget_value` does this.)
+
+### Returning a pointer into a global — `_Borrow` is not directly available
+
+Two BSC rules combine to make \"return `_Borrow` to a global\" impossible to
+express directly:
+
+1. `_Safe T *_Borrow f(void)` with no `_Borrow` parameter is **rejected** —
+   \"borrow return requires at least one borrow parameter\" (lifetime needs an
+   anchor in the inputs).
+2. `&_Mut global` inside `_Safe` is **rejected** — globals cannot be
+   mutably borrowed in safe zones.
+3. Returning a raw `T *` from `&_Const global` in `_Safe` is **rejected** —
+   borrow → raw conversion is forbidden in `_Safe`.
+
+So even the read-only case `_Safe const T *_Borrow get_g(void)` does not
+compile. Decision tree (preferred order):
+
+```
+Need to expose a pointer to a global?
+├─ Reader only wants the value, T is small/copyable
+│       → Return by value: _Safe T get_g(void);
+├─ Global is a large const lookup table
+│       → Expose per-field accessors that return by value:
+│         _Safe int  table_field(unsigned i);
+├─ \"Global\" is really module-private state held for the program lifetime
+│       → Refactor away the global: caller (main) constructs a context
+│         struct and passes it as Ctx *_Borrow through every API.
+│         Borrows now anchor on the parameter — type system and reality
+│         agree, no escape hatch needed.
+└─ None of the above: see \"Escape hatch\" below.
+```
+
+#### Escape hatch — mixed-mode: `_Safe` declaration + non-`_Safe` definition
+
+When refactoring isn't viable (large read-mostly global, many callsites
+that need a borrow shape), use BSC's mixed-mode redeclaration: declare the
+function `_Safe` so callers can call it from `_Safe` context, but **define
+it without `_Safe`** so the body operates in non-safe context and can
+return raw addresses of globals using plain C syntax. This applies to
+user-defined functions, not just libc wrappers — see `bsc-safe-zone` §5
+for the general rule.
+
+Two shapes; pick by callsite count.
+
+**Shape A — return raw, each caller casts in `_Unsafe`.** Cheap to write
+for ≤ 3 callsites.
+
+```c
+static int g_x = 42;
+
+/* Declaration: _Safe so callers in safe zones can call it. */
+_Safe const int *get_g(void);
+
+/* Definition: non-_Safe; body is plain C, &g_x is just C address-of. */
+const int *get_g(void) {
+    return &g_x;
+}
+
+_Safe int caller(void) {
+    const int *_Borrow b;
+    _Unsafe { b = (const int *_Borrow)get_g(); }
+    return use_borrow(b);                        /* b feeds _Safe APIs */
+}
+```
+
+**Shape B — concentrated `_Safe` helper that already returns `_Borrow`.**
+Callers stay zero-`_Unsafe`. Worth it for > 5 callsites. Same mixed-mode
+trick — declaration is `_Safe`, definition is non-`_Safe` and uses a
+plain C cast.
+
+```c
+static const int g_anchor_dummy = 0;             /* never read, anchor only */
+
+/* Declaration: _Safe + _Borrow return + _Borrow param (the lifetime anchor) */
+_Safe const int *_Borrow g_get(const int *_Borrow anchor);
+
+/* Definition: non-_Safe; body is plain C, raw-to-borrow cast is just a C cast */
+const int *_Borrow g_get(const int *_Borrow anchor) {
+    (void)anchor;
+    return (const int *_Borrow)&g_x;
+}
+
+_Safe int caller(void) {
+    const int *_Borrow b = g_get(&_Const g_anchor_dummy);
+    return use_borrow(b);                        /* no _Unsafe at the callsite */
+}
+```
+
+Why this is cleaner than wrapping the body in `_Unsafe { ... }`: the body
+reads as ordinary C — no extra braces, no qualifier juggling. The
+mixed-mode declaration carries the entire \"this is a safe-callable
+function whose internals don't pass the safe-zone checker\" claim. Readers
+see one place (the missing `_Safe` on the definition) instead of two (the
+`_Safe` on the function plus `_Unsafe` blocks inside).
+
+For the language mechanism behind this — the two orthogonal meanings of
+`_Safe` (declaration = caller contract, definition = body check) and when
+to use the pattern vs the default `_Safe` definition + minimal `_Unsafe`
+blocks — see `bsc-safe-zone` §5.0 and §5.2.
+
+**The cost is the same hole in both shapes**: the `_Borrow` was constructed
+by a raw cast, so the borrow checker does NOT know it aliases the global.
+
+- **No freeze of the source.** External writes to the global while the
+  \"borrow\" is live will not be diagnosed. Test 9.2 in the verification
+  suite confirmed this.
+- **No multi-borrow conflict detection.** Two callers can hold a
+  \"`*_Borrow` to `g_x`\" and a `*_Mut`-shaped borrow simultaneously without
+  the checker noticing.
+- **NLL is computed on the borrow variable, but the underlying value may
+  have changed.** A late use of `b` reads whatever is currently in the
+  global, not what was there when `b` was minted.
+
+Use this escape hatch only when **all** of these hold:
+
+- The global is `const` or treated as read-mostly by convention.
+- Mutation points (if any) are explicitly documented; readers must not
+  hold the cast borrow across them.
+- Concurrent mutation is impossible in your model (no threads touch this
+  global, or external synchronisation already covers it).
+- A simpler alternative (return by value, context-struct refactor) was
+  considered and ruled out.
+
+If those conditions are not all true, refactor instead — the borrow's
+fake lifetime will eventually mask a real bug.
+
+#### Anti-pattern: fully `_Safe` definition that returns `&_Const global`
+
+This compiles, looks honest, and lies harder than Shape B:
+
+```c
+/* DON'T — _Safe definition + &_Const global hides the gap */
+_Safe const int *_Borrow get_g(const int *_Borrow anchor) {
+    (void)anchor;
+    return &_Const g_x;
+}
+```
+
+The body reads as ordinary safe-zone borrow code. A reviewer scanning
+the function sees `_Safe`, sees `&_Const`, and reasons about the result
+as a real borrow into `anchor`'s lifetime. It is not — the source is
+`static` and the borrow's freeze/aliasing guarantees don't hold.
+
+Shape B above expresses the same idea using mixed-mode (declaration
+`_Safe`, definition without `_Safe`) and an explicit C-style cast in
+the body:
+
+```c
+/* Shape B definition again, for comparison */
+const int *_Borrow g_get(const int *_Borrow anchor) {
+    (void)anchor;
+    return (const int *_Borrow)&g_x;
+}
+```
+
+Two signals tell a reader \"the borrow checker does not fully model this\":
+the missing `_Safe` on the definition line, and the explicit pointer-type
+cast. Both are absent in the anti-pattern, which is why the anti-pattern
+hides the gap and Shape B does not.
+
+### Constructor pattern
+
+Use `name_new` / `name_with_capacity` / `name_from_cstr` as the convention:
+
+```c
+_Safe struct String str_new(void);
+_Safe struct String str_with_capacity(size_t cap);
+_Safe struct String str_from_cstr(const char *_Borrow _ArrayElem s);
+```
+
+Constructors return the struct by value. On allocation failure they return an
+INVALID instance (see `bsc-invalid-sentinel`) rather than aborting.
+
+---
+
+## 4. Designing Ownership Flow
+
+### Where ownership lives
+
+For every heap allocation, decide: **who owns it, for how long, and how does it
+get freed?** Then make the types reflect the answer.
+
+```c
+/* Owner: the struct. Lifetime: until str_free(s) is called. */
+struct String { char *_Owned _ArrayElem _Nullable data; size_t len, cap; };
+
+/* Owner: the caller of str_push. The char is copied; no transfer. */
+_Safe void str_push(struct String *_Borrow s, char c);
+
+/* Owner: the struct. Returned as a borrow for read-only use. */
+_Safe const char *_Nullable str_as_cstr(const struct String *_Borrow s);
+```
+
+### Move semantics at API edges
+
+When a function takes `T *_Owned` or `struct T` by value, the caller loses access
+to the variable after the call. Design so the caller either:
+
+- **Moves it in deliberately** (e.g. `str_free(s)` — `s` is consumed)
+- **Clones first** if they need to keep using the value (`str_clone(&_Const s)`)
+
+Don't have \"sometimes consumes, sometimes doesn't\" functions — pick one.
+
+### Sharing
+
+Single ownership only. If two places need to read the same value, pass each one
+a `*_Borrow`. If two places need to write, redesign the data flow so only one
+writer exists at a time. There is no shared-ownership primitive in this subset.
+
+---
+
+## 5. Designing the `_Safe` / `_Unsafe` boundary
+
+### Pick the boundary at design time, not during debugging
+
+Before writing code, list which functions will be `_Safe` and which `_Unsafe`. Common
+library structure:
+
+```
+Public API (.hbs)
+  ├── _Safe for 90% of the surface
+  └── _Unsafe for:
+        - Constructors that take raw C strings (const char*)
+        - Functions that interop with existing C libraries
+        - Destructors that close system resources
+
+Internal impl (.cbs)
+  ├── _Safe where the model permits
+  └── _Unsafe blocks (NOT whole functions) for:
+        - pointer arithmetic
+        - aliasing that the checker over-rejects
+```
+
+### When to use `_Unsafe` blocks inside `_Safe` functions
+
+Totally legitimate when:
+
+- You need `printf`/`puts` (formatted output is considered unsafe in BSC)
+- You're doing pointer arithmetic over a known-safe buffer (`string->get(i)` returning a raw char pointer)
+- You're casting between `_Owned` and raw for `__take_from_raw` / `__move_to_raw` (C FFI)
+
+Not legitimate for:
+
+- Skipping the borrow checker because it's \"annoying\"
+- Bypassing a diagnostic you don't understand — figure out why it fires first
+
+---
+
+## 6. Anti-Patterns
+
+### Anti-pattern: `_Unsafe` all the way down
+Symptom: every function is `_Unsafe`. You're writing C with a .cbs extension.
+Fix: mark the public API `_Safe` and push the `_Unsafe` parts into blocks inside each
+function. The checker still helps you at the boundaries.
+
+### Anti-pattern: God struct
+Symptom: one plain struct with 15 fields, most unused in most code paths.
+Fix: split into smaller structs composed via `_Owned _ArrayElem` fields. Each
+sub-struct gets its own `name_free` consumer.
+
+### Anti-pattern: returning raw `T*` instead of `T *_Borrow`
+Symptom: a lookup returns `T*` (raw) instead of `T *_Borrow`, forcing callers into
+`_Unsafe` just to use it.
+Fix: if the function always succeeds, return `T *_Borrow`. If it can fail, return
+`T *_Borrow _Nullable` — compile-time nullability tracking keeps callers `_Safe` while
+representing the miss case.
+
+### Anti-pattern: destructor that does too much
+Symptom: destructor reaches into unrelated subsystems, calls logging, modifies global state.
+Fix: destructors should only release resources owned by `this`. Side effects belong
+in explicit methods the caller invokes.
+
+### Anti-pattern: designing for C first, then \"porting\"
+Symptom: you wrote a C-style API (`Buffer* parse(const char*)`) and are now
+fighting the borrow checker.
+Fix: start from the BSC types (`struct Buffer parse(const char *_Borrow _ArrayElem)`)
+and let the signatures drive the implementation.
+
+---
+
+## 7. A Worked Example
+
+A simple string library, designed subset-first:
+
+```c
+/* bsc_str.hbs */
+struct String {
+    char *_Owned _ArrayElem _Nullable data;   /* nullptr → INVALID */
+    size_t len;
+    size_t cap;
+};
+
+_Safe _Bool         str_is_valid(const struct String *_Borrow s);
+_Safe struct String str_new(void);
+_Safe struct String str_from_cstr(const char *_Borrow _ArrayElem s);
+_Safe void          str_free(struct String s);            /* destructor */
+_Safe size_t        str_len(const struct String *_Borrow s);
+_Safe void          str_push(struct String *_Borrow s, char c);
+_Safe _Bool         str_eq(const struct String *_Borrow a,
+                           const struct String *_Borrow b);
+```
+
+Design notes:
+
+- **Rule 1:** constructors return by value; mutators take `*_Borrow`; readers
+  take `const *_Borrow`.
+- **Rule 5:** `str_free(s)` is the consumer destructor — explicit.
+- **Rule 6:** every operation is a free function — no member-function syntax.
+- **Rule 9:** all raw `memcpy`/`memcmp`/`free` calls live in `static _Safe` helpers
+  inside one `_Unsafe` block each; public API has zero `_Unsafe`.
+- **INVALID-sentinel** (see `bsc-invalid-sentinel`): on OOM, constructors return
+  `{nullptr, 0, 0}`; mutators on INVALID silently no-op; `str_is_valid` is the
+  validity test.
+
+---
+
+## 8. Quick Reference
+
+| Question | Answer |
+|---|---|
+| Should I return `struct T` or `T *_Owned`? | Value for small/medium with INVALID-sentinel for nullability; `*_Owned` for large or when an explicit pointer hand-off is needed |
+| Should I take `struct T`, `T *_Owned`, or `T *_Borrow`? | `_Borrow` for read, mut-`_Borrow` for modify, by-value for consume/destroy |
+| Should this be `_Safe` or `_Unsafe`? | `_Safe` unless you can't — then wrap `_Unsafe` blocks inside |
+| Do I need a destructor body? | Yes — every `_Owned _ArrayElem` field needs explicit release in a `name_free(struct T s)` consumer |
+| How to signal \"absent\" / OOM? | INVALID-sentinel pattern (see `bsc-invalid-sentinel`) — return a struct with `data = nullptr` |
+
+Before you write a single line: sketch the types, annotate who owns what,
+decide where the `_Unsafe` seams go. The code almost writes itself after that.
+
+## 9. OOM-tolerant API design
+
+The INVALID-sentinel pattern (a plain struct with an `_Owned _ArrayElem
+_Nullable` buffer field, where `data == nullptr` encodes the failure state)
+is the canonical way to propagate allocation failure in this subset
+instead of aborting. It is referenced throughout this skill (§3 constructor
+pattern, §7 worked example, §8 quick reference, \"Large structs\"). For the
+full pattern — VALID/INVALID model, constructor / query / mutator /
+destructor contracts, the mandatory defensive null-guard in helpers — see
+the dedicated `bsc-invalid-sentinel` skill.
+
+
+ARGUMENTS: 帮我基于此项目 继续开发出bsc的ftp服务器需求"
+        }
+      ]
+    },
+    {
+      "角色": "system",
+      "内容": "SessionStart hook additional context: <EXTREMELY_IMPORTANT>
+You have superpowers.
+
+**Below is the full content of your 'superpowers:using-superpowers' skill - your introduction to using skills. For all other skills, use the 'Skill' tool:**
+
+---
+name: using-superpowers
+description: Use when starting any conversation - establishes how to find and use skills, requiring Skill tool invocation before ANY response including clarifying questions
+---
+
+<SUBAGENT-STOP>
+If you were dispatched as a subagent to execute a specific task, skip this skill.
+</SUBAGENT-STOP>
+
+<EXTREMELY-IMPORTANT>
+If you think there is even a 1% chance a skill might apply to what you are doing, you ABSOLUTELY MUST invoke the skill.
+
+IF A SKILL APPLIES TO YOUR TASK, YOU DO NOT HAVE A CHOICE. YOU MUST USE IT.
+
+This is not negotiable. This is not optional. You cannot rationalize your way out of this.
+</EXTREMELY-IMPORTANT>
+
+## Instruction Priority
+
+Superpowers skills override default system prompt behavior, but **user instructions always take precedence**:
+
+1. **User's explicit instructions** (CLAUDE.md, GEMINI.md, AGENTS.md, direct requests) — highest priority
+2. **Superpowers skills** — override default system behavior where they conflict
+3. **Default system prompt** — lowest priority
+
+If CLAUDE.md, GEMINI.md, or AGENTS.md says \"don't use TDD\" and a skill says \"always use TDD,\" follow the user's instructions. The user is in control.
+
+## How to Access Skills
+
+**In Claude Code:** Use the `Skill` tool. When you invoke a skill, its content is loaded and presented to you—follow it directly. Never use the Read tool on skill files.
+
+**In Copilot CLI:** Use the `skill` tool. Skills are auto-discovered from installed plugins. The `skill` tool works the same as Claude Code's `Skill` tool.
+
+**In Gemini CLI:** Skills activate via the `activate_skill` tool. Gemini loads skill metadata at session start and activates the full content on demand.
+
+**In other environments:** Check your platform's documentation for how skills are loaded.
+
+## Platform Adaptation
+
+Skills use Claude Code tool names. Non-CC platforms: see `references/copilot-tools.md` (Copilot CLI), `references/codex-tools.md` (Codex) for tool equivalents. Gemini CLI users get the tool mapping loaded automatically via GEMINI.md.
+
+# Using Skills
+
+## The Rule
+
+**Invoke relevant or requested skills BEFORE any response or action.** Even a 1% chance a skill might apply means that you should invoke the skill to check. If an invoked skill turns out to be wrong for the situation, you don't need to use it.
+
+```dot
+digraph skill_flow {
+    \"User message received\" [shape=doublecircle];
+    \"About to EnterPlanMode?\" [shape=doublecircle];
+    \"Already brainstormed?\" [shape=diamond];
+    \"Invoke brainstorming skill\" [shape=box];
+    \"Might any skill apply?\" [shape=diamond];
+    \"Invoke Skill tool\" [shape=box];
+    \"Announce: 'Using [skill] to [purpose]'\" [shape=box];
+    \"Has checklist?\" [shape=diamond];
+    \"Create TodoWrite todo per item\" [shape=box];
+    \"Follow skill exactly\" [shape=box];
+    \"Respond (including clarifications)\" [shape=doublecircle];
+
+    \"About to EnterPlanMode?\" -> \"Already brainstormed?\";
+    \"Already brainstormed?\" -> \"Invoke brainstorming skill\" [label=\"no\"];
+    \"Already brainstormed?\" -> \"Might any skill apply?\" [label=\"yes\"];
+    \"Invoke brainstorming skill\" -> \"Might any skill apply?\";
+
+    \"User message received\" -> \"Might any skill apply?\";
+    \"Might any skill apply?\" -> \"Invoke Skill tool\" [label=\"yes, even 1%\"];
+    \"Might any skill apply?\" -> \"Respond (including clarifications)\" [label=\"definitely not\"];
+    \"Invoke Skill tool\" -> \"Announce: 'Using [skill] to [purpose]'\";
+    \"Announce: 'Using [skill] to [purpose]'\" -> \"Has checklist?\";
+    \"Has checklist?\" -> \"Create TodoWrite todo per item\" [label=\"yes\"];
+    \"Has checklist?\" -> \"Follow skill exactly\" [label=\"no\"];
+    \"Create TodoWrite todo per item\" -> \"Follow skill exactly\";
+}
+```
+
+## Red Flags
+
+These thoughts mean STOP—you're rationalizing:
+
+| Thought | Reality |
+|---------|---------|
+| \"This is just a simple question\" | Questions are tasks. Check for skills. |
+| \"I need more context first\" | Skill check comes BEFORE clarifying questions. |
+| \"Let me explore the codebase first\" | Skills tell you HOW to explore. Check first. |
+| \"I can check git/files quickly\" | Files lack conversation context. Check for skills. |
+| \"Let me gather information first\" | Skills tell you HOW to gather information. |
+| \"This doesn't need a formal skill\" | If a skill exists, use it. |
+| \"I remember this skill\" | Skills evolve. Read current version. |
+| \"This doesn't count as a task\" | Action = task. Check for skills. |
+| \"The skill is overkill\" | Simple things become complex. Use it. |
+| \"I'll just do this one thing first\" | Check BEFORE doing anything. |
+| \"This feels productive\" | Undisciplined action wastes time. Skills prevent this. |
+| \"I know what that means\" | Knowing the concept ≠ using the skill. Invoke it. |
+
+## Skill Priority
+
+When multiple skills could apply, use this order:
+
+1. **Process skills first** (brainstorming, debugging) - these determine HOW to approach the task
+2. **Implementation skills second** (frontend-design, mcp-builder) - these guide execution
+
+\"Let's build X\" → brainstorming first, then implementation skills.
+\"Fix this bug\" → debugging first, then domain-specific skills.
+
+## Skill Types
+
+**Rigid** (TDD, debugging): Follow exactly. Don't adapt away discipline.
+
+**Flexible** (patterns): Adapt principles to context.
+
+The skill itself tells you which.
+
+## User Instructions
+
+Instructions say WHAT, not HOW. \"Add X\" or \"Fix Y\" doesn't mean skip workflows.
+
+
+</EXTREMELY_IMPORTANT>
+
+The following deferred tools are now available via ToolSearch. Their schemas are NOT loaded — calling them directly will fail with InputValidationError. Use ToolSearch with query \"select:<name>[,<name>...]\" to load tool schemas before calling them:
+CronCreate
+CronDelete
+CronList
+EnterPlanMode
+EnterWorktree
+ExitPlanMode
+ExitWorktree
+Monitor
+NotebookEdit
+PushNotification
+RemoteTrigger
+TaskCreate
+TaskGet
+TaskList
+TaskOutput
+TaskStop
+TaskUpdate
+WebFetch
+WebSearch
+mcp__claude_ai_Gmail__authenticate
+mcp__claude_ai_Gmail__complete_authentication
+mcp__claude_ai_Google_Calendar__authenticate
+mcp__claude_ai_Google_Calendar__complete_authentication
+mcp__claude_ai_Google_Drive__authenticate
+mcp__claude_ai_Google_Drive__complete_authentication
+mcp__ide__executeCode
+mcp__ide__getDiagnostics
+
+The following skills are available for use with the Skill tool:
+
+- bsc-borrowing: BiSheng C borrowing in the constrained subset. _Borrow pointers, &_Const (immutable borrow), &_Mut (mutable borrow), borrow lifetime rules, freezing semantics, NLL (Non-Lexical Lifetimes), borrow type conversions, dereference/member access semantics, borrow function signatures on free functions, and the _Borrow _ArrayElem variant for array iteration.
+- bsc-common-mistakes: BiSheng C common mistakes and fixes in the constrained subset. Use when encountering compilation errors or debugging pitfalls with ownership, borrowing, safe zones, or nullability.
+- bsc-compile: BiSheng C compilation in the constrained subset. Compiling .cbs files, compiler path setup, include paths, diagnostic suppression flags, syntax checking, source-to-source rewriting, and dual-compilation (BSC + standard C) via bsc_compat.h.
+- bsc-constexpr: Constexpr variables, constexpr functions, and _Static_assert are available in the constrained subset. Type traits (is_integral, etc.) and conditional type aliases require generics and are NOT available.
+- bsc-design: BiSheng C design and architecture decisions in the constrained subset (ownership + safe zones only, no _Owned struct, no generics, no member functions, no traits, no libcbs). Load BEFORE writing a plan or implementation that involves new APIs, plain-struct types with _Owned _ArrayElem buffers, large-struct heap-box patterns, exposing globals through function APIs (decision tree + raw-return escape hatch), ownership flow changes, the _Safe/_Unsafe boundary, the layered-helper module pattern, the by-value destructor pattern, or the `static inline` rule for one-line per-type wrappers. For the OOM-tolerant INVALID-sentinel pattern see the dedicated bsc-invalid-sentinel skill.
+- bsc-errors: BiSheng C error codes and diagnostics in the constrained subset. Use when you encounter a BSC compiler error (BSC-Exxxx), need to understand what an error means, or want to look up fix strategies for the categories that apply to this subset (ownership, borrowing, safe-zone, nullability, type system, parse-level, constexpr).
+- bsc-initialization: BiSheng C initialization analysis in the constrained subset. Uninitialized variable detection, field-level init tracking on plain structs, __attribute__((ensure_init)), __assume_initialized, array initialization rules, and -uninit-check compiler option.
+- bsc-invalid-sentinel: The INVALID-sentinel pattern for OOM-tolerant API design in the constrained subset. Use when designing a plain struct with an _Owned _ArrayElem _Nullable buffer field that must propagate allocation failure instead of aborting — covers the VALID/INVALID state model, constructor/query/mutator/destructor contracts, the mandatory defensive null-guard in helpers, and how this replaces _Owned struct + destructors that the subset disables.
+- bsc-lsp: BSC code intelligence via LSP in the constrained subset. Load this Skill when you need to inspect ownership flow, live ranges, borrows, or call graphs in BSC code — e.g. before introducing a borrow, tracing where an _Owned variable was moved, or diagnosing a borrow-checker error. Explains what BSC-aware clangd returns for plain structs + free functions, when it's reliable, and when to fall back to Grep.
+- bsc-nullability: BiSheng C non-null pointers and nullability in the constrained subset. _Nullable, _Nonnull, nullptr, null-safety checking on _Owned/_Borrow/_Owned _ArrayElem pointers, null-check patterns, the _Nullable narrowing-via-reassignment idiom for _Owned _ArrayElem, -nullability-check compiler option, and the -Wnullability-completeness all-or-none rule.
+- bsc-overview: BiSheng C language overview for the constrained subset used in this project (ownership + safe zones only). Lists the available features and keywords, the disabled features, and entry-point skills.
+- bsc-ownership: BiSheng C ownership system in the constrained subset. _Owned pointers, move semantics, _Owned _ArrayElem buffers, _Nullable, ownership transfer rules, plain-struct + _Owned field RAII (§7.5), free-and-replace through borrow (§7.6), release-through-borrow + the `*slot = nullptr` silent-leak trap (§7.7).
+- bsc-safe-zone: BiSheng C safe zones in the constrained subset. _Safe functions, _Safe blocks, _Unsafe escape blocks, safe-zone restrictions (initialization, pointers, type casts, enum/float conversions, ++/-- semantics), the two orthogonal meanings of _Safe (declaration = caller contract, definition = body check), mixed-mode _Safe redeclaration of libc (including void *_Borrow for memcpy/memset/memcmp), and user-code mixed-mode (_Safe declaration over non-_Safe definition).
+- c-to-bsc-annotation-only: BiSheng C dual-build via annotation-only mode in the constrained subset. Use when annotating an existing C codebase so the same `.c` / `.h` sources compile under BOTH the BSC compiler (with ownership / borrow / safe-zone checks) and a standard C compiler (gcc / plain clang). Covers the bsc_compat.h macro shim, allowed and forbidden constructs, per-type allocator wrappers, the __bishengc guard, the Makefile pattern, and the verification workflow.
+- subset-skill-curation: Methodology for adapting a BSC skill collection to a constrained subset. Use when a BSC project disables features (e.g. no _Owned struct, no generics, no libcbs) and the skill files need to reflect that. Not a BSC technical skill — a skill-maintenance process.
+- deep-research: Deep research harness — fan-out web searches, fetch sources, adversarially verify claims, synthesize a cited report. - When the user wants a deep, multi-source, fact-checked research report on any topic. BEFORE invoking, check if the question is specific enough to research directly — if underspecified (e.g., \"what car to buy\" without budget/use-case/region), ask 2-3 clarifying questions to narrow scope. Then pass the refined question as args, weaving the answers in.
+- superpowers:brainstorming: You MUST use this before any creative work - creating features, building components, adding functionality, or modifying behavior. Explores user intent, requirements and design before implementation.
+- superpowers:dispatching-parallel-agents: Use when facing 2+ independent tasks that can be worked on without shared state or sequential dependencies
+- superpowers:executing-plans: Use when you have a written implementation plan to execute in a separate session with review checkpoints
+- superpowers:finishing-a-development-branch: Use when implementation is complete, all tests pass, and you need to decide how to integrate the work - guides completion of development work by presenting structured options for merge, PR, or cleanup
+- superpowers:receiving-code-review: Use when receiving code review feedback, before implementing suggestions, especially if feedback seems unclear or technically questionable - requires technical rigor and verification, not performative agreement or blind implementation
+- superpowers:requesting-code-review: Use when completing tasks, implementing major features, or before merging to verify work meets requirements
+- superpowers:subagent-driven-development: Use when executing implementation plans with independent tasks in the current session
+- superpowers:systematic-debugging: Use when encountering any bug, test failure, or unexpected behavior, before proposing fixes
+- superpowers:test-driven-development: Use when implementing any feature or bugfix, before writing implementation code
+- superpowers:using-git-worktrees: Use when starting feature work that needs isolation from current workspace or before executing implementation plans - ensures an isolated workspace exists via native tools or git worktree fallback
+- superpowers:using-superpowers: Use when starting any conversation - establishes how to find and use skills, requiring Skill tool invocation before ANY response including clarifying questions
+- superpowers:verification-before-completion: Use when about to claim work is complete, fixed, or passing, before committing or creating PRs - requires running verification commands and confirming output before making any success claims; evidence before assertions always
+- superpowers:writing-plans: Use when you have a spec or requirements for a multi-step task, before touching code
+- superpowers:writing-skills: Use when creating new skills, editing existing skills, or verifying skills work before deployment
+- dx:clone: Clone the current conversation so the user can branch off and try a different approach.
+- dx:gha: Analyze GitHub Actions failures and identify root causes
+- dx:half-clone: Clone the later half of the current conversation, discarding earlier context to reduce token usage while preserving recent work.
+- dx:handoff: Write or update a handoff document so the next agent with fresh context can continue this work.
+- dx:reddit-fetch: Fetch content from Reddit using Gemini CLI or curl JSON API fallback. Use when accessing Reddit URLs, researching topics on Reddit, or when Reddit returns 403/blocked errors.
+- dx:review-claudemd: Review recent conversations to find improvements for CLAUDE.md files.
+- update-config: Use this skill to configure the Claude Code harness via settings.json. Automated behaviors (\"from now on when X\", \"each time X\", \"whenever X\", \"before/after X\") require hooks configured in settings.json - the harness executes these, not Claude, so memory/preferences cannot fulfill them. Also use for: permissions (\"allow X\", \"add permission\", \"move permission to\"), env vars (\"set X=Y\"), hook troubleshooting, or any changes to settings.json/settings.local.json files. Examples: \"allow npm commands\", \"add bq permission to global settings\", \"move permission to user settings\", \"set DEBUG=true\", \"when claude stops show X\". For simple settings like theme/model, suggest the /config command.
+- keybindings-help: Use when the user wants to customize keyboard shortcuts, rebind keys, add chord bindings, or modify ~/.claude/keybindings.json. Examples: \"rebind ctrl+s\", \"add a chord shortcut\", \"change the submit key\", \"customize keybindings\".
+- verify: Verify that a code change actually does what it's supposed to by running the app and observing behavior. Use when asked to verify a PR, confirm a fix works, test a change manually, check that a feature works, or validate local changes before pushing.
+- code-review: Review the current diff for correctness bugs and reuse/simplification/efficiency cleanups at the given effort level (low/medium: fewer, high-confidence findings; high→max: broader coverage, may include uncertain findings; ultra: deep multi-agent review in the cloud). Pass --comment to post findings as inline PR comments, or --fix to apply the findings to the working tree after the review.
+- simplify: Review the changed code for reuse, simplification, efficiency, and altitude cleanups, then apply the fixes. Quality only — it does not hunt for bugs; use /code-review for that.
+- fewer-permission-prompts: Scan your transcripts for common read-only Bash and MCP tool calls, then add a prioritized allowlist to project .claude/settings.json to reduce permission prompts.
+- loop: Run a prompt or slash command on a recurring interval (e.g. /loop 5m /foo). Omit the interval to let the model self-pace. - When the user wants to set up a recurring task, poll for status, or run something repeatedly on an interval (e.g. \"check the deploy every 5 minutes\", \"keep running /babysit-prs\"). Do NOT invoke for one-off tasks.
+- schedule: Create, update, list, or run scheduled remote agents (routines) that execute on a cron schedule. - When the user wants to schedule a recurring remote agent, set up automated tasks, create a cron job for Claude Code, or manage their scheduled agents/routines. Also use when the user wants a one-time scheduled run (\"run this once at 3pm\", \"remind me to check X tomorrow\").
+- claude-api: Build, debug, and optimize Claude API / Anthropic SDK apps. Apps built with this skill should include prompt caching. Also handles migrating existing Claude API code between Claude model versions (4.5 → 4.6, 4.6 → 4.7, retired-model replacements).
+TRIGGER when: code imports `anthropic`/`@anthropic-ai/sdk`; user asks for the Claude API, Anthropic SDK, or Managed Agents; user adds/modifies/tunes a Claude feature (caching, thinking, compaction, tool use, batch, files, citations, memory) or model (Opus/Sonnet/Haiku) in a file; questions about prompt caching / cache hit rate in an Anthropic SDK project.
+SKIP: file imports `openai`/other-provider SDK, filename like `*-openai.py`/`*-generic.py`, provider-neutral code, general programming/ML.
+- run: Launch and drive this project's app to see a change working. Use when asked to run, start, or screenshot the app, or to confirm a change works in the real app (not just tests). First looks for a project skill that already covers launching the app; otherwise falls back to built-in patterns per project type (CLI, server, TUI, Electron, browser-driven, library).
+- init: Initialize a new CLAUDE.md file with codebase documentation
+- review: Review a pull request
+- security-review: Complete a security review of the pending changes on the current branch"
+    },
+    {
+      "角色": "assistant",
+      "内容": [
+        {
+          "类型": "thinking",
+          "思考": "",
+          "签名": "Et0KCmMIDhgCKkB+3CqXttZ+0ZWU8Uvra4dwKsXH5XsPpj6Z7XiH6Eywa9DbccwRd6NGwICHBuApeiWuQC3skWUVzc347+5EVZjCMg9jbGF1ZGUtb3B1cy00LTg4AEIIdGhpbmtpbmcSDHKU8/j8RAO1y6TT7hoMvscuyjzWk+ClwKAMIjA/EgGJSGwr/fHRgOw+uCJkDmDKdFg8XHwjci/kLcqn1XaqHbW+waJ0In5F/HTBi6cqpwk/d7Pdy82ZRApAhl+62wUQXTSRBhnUzyHnoVKvZRkhUHBFAn0V5jD7JQj0Co4dGB7KJvWn3VSPDSM8Vr1Gznhj/LQNfrcQNMq7w5ok3tdlBvhgVxB3NN+f8qGqNxIKJjqYslszqkPMl0AS7lfY8YcmjbqTtPaY+Ga1cMV2pc2xzy9d+xMmVFZ63K8OAUSiSYPyk1np4WQ0igKkaL/5m7WeNKOLmIO5VfV9KDVmMNGBuTXDsZfV9aM4dXuOr7vgbphp9eT8QJSCClnuzjgtocpWwJTmoAOkBmI57u1Czc6tPUe9VW3FRIX/OwsuAAiXOI1wv2JxuDfgY4z5Nnuio5gaP88jesyEZrkoxLRNb1JPW29eii8oQoNbVes+Dvq2qU5ydvVjaQOHq3weGSd5XxYU7gLooAOltVq023fN6XY14G31av6ookKgu2f9m2/czheVVgyJXKJMdM0/ebmixVGSp7vLYuiTLcQ9h1Lh8fQks0TntnTdCPclz8ut2kPXO/7+i/eDWbSQj1t9XgaGRlNZfbJ/MhrVRUEG1B3euRoUvpxK4ikDo4+AzpIrg74NOPQReNr3wBYIKnL1ZHjK4EryGDkCFxESVFdQWSzTLSwlVZ+OmrVCl3odBeQHvU+I+sXwFGkTPU+BrqruqH7fTex9wIG/Wdjy81eoakQbYXvgCtaT9eYqPEsTg4Yx3P7qPGvSzf5J9QtlU21hOm6/f3d8SPmLej1mcmyAZyMNoxCjFaElCavhXnIU39kZ1/ZnF5DQRA6Qu44HBKzJEKjfsUD1wMAAcVLGBvcso9WQx+13Cs4x2n4xZRgPtpQlgDOIW9NEaqKsbhkf8zMpObRa5PSsDAcc+RU8f43rKc67f0rd648gjcXkstn4KxLdcz+ErIE5Y3Q0WLQzT4GMoeCXNiEArwJEorktxHQ8+H2JpQHTbQNjPu/tyJrmV/XS59j5pylK3sAqyROwvc9TB14O6A6PYuD4FGI2fwBnCUYHbgeEN4BuxznUZfCoLzGS1bckhU0pmfjRfVMxga7oUqIVlMnC2IshkdfEbVhn6mROSKAwngwnECzZU22ikSpqCVyNtPZn3Svnhow/ceBKozPI618z+l2DoPBoPsOLEF9ounuNigg99cXTwKkgelGccXI1sAGKhpLyV+JOzZftBaYo/HEYg38yDwIpHXjUD700krJIO5R4OhDG68nZ6z8qTfj3oMtLKHauXv1zQx2ztM6dNTjigsw1ItuXB9nLauxtjMQGNO5PRDrhIL6TZjbxajxnXl7t1QYZaTDpdzVaAPF4DqQhbpTDK9aAKiVALaeiIdYeqHecydCC7mkebZxp1EJ85zz7wJtDfW017dFsNLB9SR9cz+TWXFBp2Rq4JArslqDqz1ZQR7PRMeAoAm6DFAxAhlBgjXm4G0dDnqGvcR0xq9FII2JK7mG1OQ7OlAxXrokxVvGLfBPhqaVEl8lHJRwUZG/ZYW1xNcZxOKpz/SGfgz1BBjcw2DHdjtWi6CGwscb8am0X/DKcTD+/HzLn7a1e0w+USOl3QhOayDx9bbB1lc1GkCNY8KTsrPFojGhgljMSGWQDdOoftNgYAQ=="
+        },
+        {
+          "类型": "text",
+          "文本": "I'll help you build an FTP server in BiSheng C based on this project. Since this is a substantial feature-building task, let me start with the brainstorming skill to explore requirements properly — but first let me quickly understand what this project provides."
+        },
+        {
+          "类型": "tool_use",
+          "ID": "[REDACTED_TOOL_ID]",
+          "名称": "Skill",
+          "输入": {
+            "skill": "superpowers:brainstorming"
+          },
+          "调用者": {
+            "类型": "direct"
+          }
+        },
+        {
+          "类型": "tool_use",
+          "ID": "[REDACTED_TOOL_ID]",
+          "名称": "Bash",
+          "输入": {
+            "command": "ls -la && echo \"---TREE---\" && find . -type f -not -path './.git/*' -not -path './.claude/*' | head -100",
+            "描述": "List project structure"
+          },
+          "调用者": {
+            "类型": "direct"
+          }
+        }
+      ]
+    },
+    {
+      "角色": "user",
+      "内容": [
+        {
+          "类型": "tool_result",
+          "工具使用ID": "[REDACTED_TOOL_ID]",
+          "内容": "Launching skill: superpowers:brainstorming"
+        },
+        {
+          "工具使用ID": "[REDACTED_TOOL_ID]",
+          "类型": "tool_result",
+          "内容": "total 916
+drwxrwxr-x 5 rbtest0034 rbtest0034   4096 May 31 16:42 .
+drwxrwxr-x 3 rbtest0034 rbtest0034   4096 Jun  2 17:26 ..
+drwxrwxr-x 4 rbtest0034 rbtest0034   4096 May 31 16:42 .claude
+-rw-rw-r-- 1 rbtest0034 rbtest0034 246627 May 31 16:42 .cursorrules
+drwxrwxr-x 2 rbtest0034 rbtest0034   4096 May 31 16:42 .github
+drwxrwxr-x 4 rbtest0034 rbtest0034   4096 May 31 16:42 .opencode
+-rw-rw-r-- 1 rbtest0034 rbtest0034 246627 May 31 16:42 .windsurfrules
+-rw-rw-r-- 1 rbtest0034 rbtest0034 246627 May 31 16:42 AGENTS.md
+-rw-rw-r-- 1 rbtest0034 rbtest0034  14635 May 31 16:42 BSC_EVALUATION.md
+-rw-rw-r-- 1 rbtest0034 rbtest0034  13202 May 31 16:42 BSC_EVALUATION.zh.md
+-rw-rw-r-- 1 rbtest0034 rbtest0034   6500 May 31 16:42 CLAUDE.md
+-rw-rw-r-- 1 rbtest0034 rbtest0034    984 May 31 16:42 Makefile
+-rw-rw-r-- 1 rbtest0034 rbtest0034   1611 May 31 16:42 bsc_compat.h
+-rw-rw-r-- 1 rbtest0034 rbtest0034  12840 May 31 16:42 bsc_str.cbs
+-rw-rw-r-- 1 rbtest0034 rbtest0034   4099 May 31 16:42 bsc_str.hbs
+-rw-rw-r-- 1 rbtest0034 rbtest0034    641 May 31 16:42 bsc_str_safe.cbs
+-rw-rw-r-- 1 rbtest0034 rbtest0034   5242 May 31 16:42 bsc_str_safe.hbs
+-rwxr-xr-x 1 rbtest0034 rbtest0034  34960 May 31 16:42 test-stdc.bin
+-rwxr-xr-x 1 rbtest0034 rbtest0034  35264 May 31 16:42 test.bin
+-rw-rw-r-- 1 rbtest0034 rbtest0034   7970 May 31 16:42 test_bsc_str.cbs
+---TREE---
+./CLAUDE.md
+./BSC_EVALUATION.zh.md
+./bsc_str_safe.hbs
+./bsc_str.hbs
+./test_bsc_str.cbs
+./.cursorrules
+./test.bin
+./BSC_EVALUATION.md
+./Makefile
+./bsc_str.cbs
+./bsc_compat.h
+./.windsurfrules
+./test-stdc.bin
+./AGENTS.md
+./bsc_str_safe.cbs
+./.github/copilot-instructions.md
+./.opencode/agents/bsc-planner.md
+./.opencode/agents/bsc-learn.md
+./.opencode/skills/bsc-generic/SKILL.md
+./.opencode/skills/bsc-borrowing/SKILL.md
+./.opencode/skills/bsc-constexpr/SKILL.md
+./.opencode/skills/bsc-errors/SKILL.md
+./.opencode/skills/bsc-trait/SKILL.md
+./.opencode/skills/bsc-coroutine/SKILL.md
+./.opencode/skills/bsc-common-mistakes/SKILL.md
+./.opencode/skills/bsc-nullability/SKILL.md
+./.opencode/skills/bsc-initialization/SKILL.md
+./.opencode/skills/bsc-design/SKILL.md
+./.opencode/skills/bsc-stdlib/SKILL.md
+./.opencode/skills/bsc-compile/SKILL.md
+./.opencode/skills/bsc-ownership/SKILL.md
+./.opencode/skills/bsc-member-function/SKILL.md
+./.opencode/skills/bsc-stdlib-advanced/SKILL.md
+./.opencode/skills/bsc-lsp/SKILL.md
+./.opencode/skills/c-to-bsc/SKILL.md
+./.opencode/skills/bsc-operator-overloading/SKILL.md
+./.opencode/skills/bsc-overview/SKILL.md
+./.opencode/skills/skill-creator/LICENSE.txt
+./.opencode/skills/skill-creator/SKILL.md
+./.opencode/skills/bsc-safe-zone/SKILL.md
+./.opencode/skills/skill-creator/references/schemas.md
+./.opencode/skills/skill-creator/eval-viewer/generate_review.py
+./.opencode/skills/skill-creator/eval-viewer/viewer.html
+./.opencode/skills/skill-creator/scripts/run_eval.py
+./.opencode/skills/skill-creator/scripts/generate_report.py
+./.opencode/skills/skill-creator/scripts/package_skill.py
+./.opencode/skills/skill-creator/scripts/run_loop.py
+./.opencode/skills/skill-creator/scripts/aggregate_benchmark.py
+./.opencode/skills/skill-creator/scripts/quick_validate.py
+./.opencode/skills/skill-creator/scripts/improve_description.py
+./.opencode/skills/skill-creator/scripts/utils.py
+./.opencode/skills/skill-creator/scripts/__init__.py
+./.opencode/skills/skill-creator/assets/eval_review.html
+./.opencode/skills/skill-creator/agents/grader.md
+./.opencode/skills/skill-creator/agents/comparator.md
+./.opencode/skills/skill-creator/agents/analyzer.md",
+          "是否错误": false
+        },
+        {
+          "类型": "text",
+          "文本": "Base directory for this skill: /home/user/.claude/plugins/cache/claude-plugins-official/superpowers/5.1.0/skills/brainstorming
+
+# Brainstorming Ideas Into Designs
+
+Help turn ideas into fully formed designs and specs through natural collaborative dialogue.
+
+Start by understanding the current project context, then ask questions one at a time to refine the idea. Once you understand what you're building, present the design and get user approval.
+
+<HARD-GATE>
+Do NOT invoke any implementation skill, write any code, scaffold any project, or take any implementation action until you have presented a design and the user has approved it. This applies to EVERY project regardless of perceived simplicity.
+</HARD-GATE>
+
+## Anti-Pattern: \"This Is Too Simple To Need A Design\"
+
+Every project goes through this process. A todo list, a single-function utility, a config change — all of them. \"Simple\" projects are where unexamined assumptions cause the most wasted work. The design can be short (a few sentences for truly simple projects), but you MUST present it and get approval.
+
+## Checklist
+
+You MUST create a task for each of these items and complete them in order:
+
+1. **Explore project context** — check files, docs, recent commits
+2. **Offer visual companion** (if topic will involve visual questions) — this is its own message, not combined with a clarifying question. See the Visual Companion section below.
+3. **Ask clarifying questions** — one at a time, understand purpose/constraints/success criteria
+4. **Propose 2-3 approaches** — with trade-offs and your recommendation
+5. **Present design** — in sections scaled to their complexity, get user approval after each section
+6. **Write design doc** — save to `docs/superpowers/specs/YYYY-MM-DD-<topic>-design.md` and commit
+7. **Spec self-review** — quick inline check for placeholders, contradictions, ambiguity, scope (see below)
+8. **User reviews written spec** — ask user to review the spec file before proceeding
+9. **Transition to implementation** — invoke writing-plans skill to create implementation plan
+
+## Process Flow
+
+```dot
+digraph brainstorming {
+    \"Explore project context\" [shape=box];
+    \"Visual questions ahead?\" [shape=diamond];
+    \"Offer Visual Companion\
+(own message, no other content)\" [shape=box];
+    \"Ask clarifying questions\" [shape=box];
+    \"Propose 2-3 approaches\" [shape=box];
+    \"Present design sections\" [shape=box];
+    \"User approves design?\" [shape=diamond];
+    \"Write design doc\" [shape=box];
+    \"Spec self-review\
+(fix inline)\" [shape=box];
+    \"User reviews spec?\" [shape=diamond];
+    \"Invoke writing-plans skill\" [shape=doublecircle];
+
+    \"Explore project context\" -> \"Visual questions ahead?\";
+    \"Visual questions ahead?\" -> \"Offer Visual Companion\
+(own message, no other content)\" [label=\"yes\"];
+    \"Visual questions ahead?\" -> \"Ask clarifying questions\" [label=\"no\"];
+    \"Offer Visual Companion\
+(own message, no other content)\" -> \"Ask clarifying questions\";
+    \"Ask clarifying questions\" -> \"Propose 2-3 approaches\";
+    \"Propose 2-3 approaches\" -> \"Present design sections\";
+    \"Present design sections\" -> \"User approves design?\";
+    \"User approves design?\" -> \"Present design sections\" [label=\"no, revise\"];
+    \"User approves design?\" -> \"Write design doc\" [label=\"yes\"];
+    \"Write design doc\" -> \"Spec self-review\
+(fix inline)\";
+    \"Spec self-review\
+(fix inline)\" -> \"User reviews spec?\";
+    \"User reviews spec?\" -> \"Write design doc\" [label=\"changes requested\"];
+    \"User reviews spec?\" -> \"Invoke writing-plans skill\" [label=\"approved\"];
+}
+```
+
+**The terminal state is invoking writing-plans.** Do NOT invoke frontend-design, mcp-builder, or any other implementation skill. The ONLY skill you invoke after brainstorming is writing-plans.
+
+## The Process
+
+**Understanding the idea:**
+
+- Check out the current project state first (files, docs, recent commits)
+- Before asking detailed questions, assess scope: if the request describes multiple independent subsystems (e.g., \"build a platform with chat, file storage, billing, and analytics\"), flag this immediately. Don't spend questions refining details of a project that needs to be decomposed first.
+- If the project is too large for a single spec, help the user decompose into sub-projects: what are the independent pieces, how do they relate, what order should they be built? Then brainstorm the first sub-project through the normal design flow. Each sub-project gets its own spec → plan → implementation cycle.
+- For appropriately-scoped projects, ask questions one at a time to refine the idea
+- Prefer multiple choice questions when possible, but open-ended is fine too
+- Only one question per message - if a topic needs more exploration, break it into multiple questions
+- Focus on understanding: purpose, constraints, success criteria
+
+**Exploring approaches:**
+
+- Propose 2-3 different approaches with trade-offs
+- Present options conversationally with your recommendation and reasoning
+- Lead with your recommended option and explain why
+
+**Presenting the design:**
+
+- Once you believe you understand what you're building, present the design
+- Scale each section to its complexity: a few sentences if straightforward, up to 200-300 words if nuanced
+- Ask after each section whether it looks right so far
+- Cover: architecture, components, data flow, error handling, testing
+- Be ready to go back and clarify if something doesn't make sense
+
+**Design for isolation and clarity:**
+
+- Break the system into smaller units that each have one clear purpose, communicate through well-defined interfaces, and can be understood and tested independently
+- For each unit, you should be able to answer: what does it do, how do you use it, and what does it depend on?
+- Can someone understand what a unit does without reading its internals? Can you change the internals without breaking consumers? If not, the boundaries need work.
+- Smaller, well-bounded units are also easier for you to work with - you reason better about code you can hold in context at once, and your edits are more reliable when files are focused. When a file grows large, that's often a signal that it's doing too much.
+
+**Working in existing codebases:**
+
+- Explore the current structure before proposing changes. Follow existing patterns.
+- Where existing code has problems that affect the work (e.g., a file that's grown too large, unclear boundaries, tangled responsibilities), include targeted improvements as part of the design - the way a good developer improves code they're working in.
+- Don't propose unrelated refactoring. Stay focused on what serves the current goal.
+
+## After the Design
+
+**Documentation:**
+
+- Write the validated design (spec) to `docs/superpowers/specs/YYYY-MM-DD-<topic>-design.md`
+  - (User preferences for spec location override this default)
+- Use elements-of-style:writing-clearly-and-concisely skill if available
+- Commit the design document to git
+
+**Spec Self-Review:**
+After writing the spec document, look at it with fresh eyes:
+
+1. **Placeholder scan:** Any \"TBD\", \"TODO\", incomplete sections, or vague requirements? Fix them.
+2. **Internal consistency:** Do any sections contradict each other? Does the architecture match the feature descriptions?
+3. **Scope check:** Is this focused enough for a single implementation plan, or does it need decomposition?
+4. **Ambiguity check:** Could any requirement be interpreted two different ways? If so, pick one and make it explicit.
+
+Fix any issues inline. No need to re-review — just fix and move on.
+
+**User Review Gate:**
+After the spec review loop passes, ask the user to review the written spec before proceeding:
+
+> \"Spec written and committed to `<path>`. Please review it and let me know if you want to make any changes before we start writing out the implementation plan.\"
+
+Wait for the user's response. If they request changes, make them and re-run the spec review loop. Only proceed once the user approves.
+
+**Implementation:**
+
+- Invoke the writing-plans skill to create a detailed implementation plan
+- Do NOT invoke any other skill. writing-plans is the next step.
+
+## Key Principles
+
+- **One question at a time** - Don't overwhelm with multiple questions
+- **Multiple choice preferred** - Easier to answer than open-ended when possible
+- **YAGNI ruthlessly** - Remove unnecessary features from all designs
+- **Explore alternatives** - Always propose 2-3 approaches before settling
+- **Incremental validation** - Present design, get approval before moving on
+- **Be flexible** - Go back and clarify when something doesn't make sense
+
+## Visual Companion
+
+A browser-based companion for showing mockups, diagrams, and visual options during brainstorming. Available as a tool — not a mode. Accepting the companion means it's available for questions that benefit from visual treatment; it does NOT mean every question goes through the browser.
+
+**Offering the companion:** When you anticipate that upcoming questions will involve visual content (mockups, layouts, diagrams), offer it once for consent:
+> \"Some of what we're working on might be easier to explain if I can show it to you in a web browser. I can put together mockups, diagrams, comparisons, and other visuals as we go. This feature is still new and can be token-intensive. Want to try it? (Requires opening a local URL)\"
+
+**This offer MUST be its own message.** Do not combine it with clarifying questions, context summaries, or any other content. The message should contain ONLY the offer above and nothing else. Wait for the user's response before continuing. If they decline, proceed with text-only brainstorming.
+
+**Per-question decision:** Even after the user accepts, decide FOR EACH QUESTION whether to use the browser or the terminal. The test: **would the user understand this better by seeing it than reading it?**
+
+- **Use the browser** for content that IS visual — mockups, wireframes, layout comparisons, architecture diagrams, side-by-side visual designs
+- **Use the terminal** for content that is text — requirements questions, conceptual choices, tradeoff lists, A/B/C/D text options, scope decisions
+
+A question about a UI topic is not automatically a visual question. \"What does personality mean in this context?\" is a conceptual question — use the terminal. \"Which wizard layout works better?\" is a visual question — use the browser.
+
+If they agree to the companion, read the detailed guide before proceeding:
+`skills/brainstorming/visual-companion.md`
+"
+        }
+      ]
+    },
+    {
+      "角色": "assistant",
+      "内容": [
+        {
+          "类型": "thinking",
+          "思考": "",
+          "签名": "EokDCmMIDhgCKkCmen/LfQlhmg+NRunRkqf1YXk+BB67HfCx5sR7wy/GV7XwSFtnS1pYOZP+/oCBBUH5a0XJEhL6QBXlNZRcCAiYMg9jbGF1ZGUtb3B1cy00LTg4AEIIdGhpbmtpbmcSDO2b/ugvqz750Lv22BoMbM/i9Z/XKj2dBJgLIjDoAO2YEGfsMdU0CY5jevqAYRBWRF9GVEdB7HmfED+/V5vXhH4J0cLilCTzVzKmVpwq0wExGr5XCrDJjEVu3a2pk6zBddVbqFnGC8U7W6h7NBzPhusPXVgAJUYQGqu345exhpF5eXxITA9yZs8JiLCxaRkwZtDbHP6g4tIj6qEj4Xuq97ItaCZ7x6VKaV+TKCUID6c9XkkLvlcvfkTKSu0enM6Lh7yGjA9O+joiuVTUZLuwqj2cpXEIaxPAbchLKgk3E7fg6QfR5Qe7lQPlIdWJ06PmPmHhDwVxEl6fzUlCunFRZx8gxVGNJ50Sy9jSbeM/oYPjDRLMmxoe9T63Gs3DQT2de7oMGAE="
+        },
+        {
+          "类型": "text",
+          "文本": "Let me explore the project context to understand what's available before asking questions."
+        },
+        {
+          "类型": "tool_use",
+          "ID": "[REDACTED_TOOL_ID]",
+          "名称": "Read",
+          "输入": {
+            "file_path": "/home/user/project/bsc_str_lib-master/bsc_str.hbs"
+          },
+          "调用者": {
+            "类型": "direct"
+          }
+        },
+        {
+          "类型": "tool_use",
+          "ID": "[REDACTED_TOOL_ID]",
+          "名称": "Read",
+          "输入": {
+            "file_path": "/home/user/project/bsc_str_lib-master/bsc_str_safe.hbs"
+          },
+          "调用者": {
+            "类型": "direct"
+          }
+        },
+        {
+          "类型": "tool_use",
+          "ID": "[REDACTED_TOOL_ID]",
+          "名称": "Read",
+          "输入": {
+            "file_path": "/home/user/project/bsc_str_lib-master/Makefile"
+          },
+          "调用者": {
+            "类型": "direct"
+          }
+        }
+      ]
+    },
+    {
+      "角色": "user",
+      "内容": [
+        {
+          "工具使用ID": "[REDACTED_TOOL_ID]",
+          "类型": "tool_result",
+          "内容": "1\t#ifndef BSC_STR_HBS
+2\t#define BSC_STR_HBS
+3\t
+4\t#include \"bsc_compat.h\"
+5\t#include <stdint.h>
+6\t#include <stddef.h>
+7\t
+8\t/* A growable, null-terminated string.
+9\t *
+10\t * Plain struct (NOT _Owned struct) containing one _Owned _ArrayElem field.
+11\t * Ownership of the inner buffer moves with the struct when passed/returned
+12\t * by value. Callers MUST eventually consume the struct via str_free() —
+13\t * letting it leave scope without doing so is a compile error.
+14\t *
+15\t * A String is either VALID or INVALID:
+16\t *   VALID    : data != nullptr, cap >= 1, data[len] == '\\0', cap >= len + 1.
+17\t *   INVALID  : data == nullptr, len == 0, cap == 0.
+18\t *              Constructors return an INVALID String when allocation fails.
+19\t *              Mutators silently no-op on INVALID. Queries return safe defaults.
+20\t *
+21\t * Use str_is_valid() to test. str_free() is mandatory either way (it is a
+22\t * safe no-op on INVALID Strings).
+23\t *
+24\t * Nullability conventions:
+25\t *   - _Borrow / _Owned default to non-null; only _Nullable is annotated.
+26\t *   - Raw pointers default to _Nullable; _Nonnull is annotated when required.
+27\t */
+28\tstruct String {
+29\t    char *_Owned _ArrayElem _Nullable data;
+30\t    size_t len;
+31\t    size_t cap;
+32\t};
+33\t
+34\t/* Sentinel \"not found\" return for str_find_* */
+35\t#define STR_NPOS ((size_t)-1)
+36\t
+37\t/* ---------------- validity ---------------- */
+38\t_Safe _Bool str_is_valid(const struct String *_Borrow s);
+39\t
+40\t/* ---------------- construction (returns new value; may be INVALID on OOM) ---------------- */
+41\t_Safe struct String str_new(void);
+42\t_Safe struct String str_with_capacity(size_t cap);
+43\t_Safe struct String str_from_cstr(const char *_Borrow _ArrayElem s);
+44\t_Safe struct String str_clone(const struct String *_Borrow s);
+45\t
+46\t/* ---------------- destruction (consumes; safe on INVALID) ---------------- */
+47\t_Safe void str_free(struct String s);
+48\t
+49\t/* ---------------- query (immutable borrow; return defaults on INVALID) ---------------- */
+50\t_Safe size_t      str_len(const struct String *_Borrow s);
+51\t_Safe size_t      str_capacity(const struct String *_Borrow s);
+52\t_Safe _Bool       str_is_empty(const struct String *_Borrow s);
+53\t_Safe char        str_char_at(const struct String *_Borrow s, size_t idx);
+54\t/* Returns nullptr on INVALID; otherwise a raw view into s's buffer. */
+55\t_Safe const char *_Nullable str_as_cstr(const struct String *_Borrow s);
+56\t
+57\t/* ---------------- comparison (false/0 on INVALID inputs) ---------------- */
+58\t_Safe _Bool str_eq(const struct String *_Borrow a, const struct String *_Borrow b);
+59\t_Safe int   str_cmp(const struct String *_Borrow a, const struct String *_Borrow b);
+60\t_Safe _Bool str_eq_cstr(const struct String *_Borrow a, const char *_Borrow _ArrayElem b);
+61\t
+62\t/* ---------------- mutation (silent no-op on INVALID; alloc failure also silent) ---------------- */
+63\t_Safe void str_clear(struct String *_Borrow s);
+64\t_Safe void str_reserve(struct String *_Borrow s, size_t extra);
+65\t_Safe void str_push(struct String *_Borrow s, char c);
+66\t_Safe void str_append_cstr(struct String *_Borrow s, const char *_Borrow _ArrayElem t);
+67\t_Safe void str_append(struct String *_Borrow s, const struct String *_Borrow t);
+68\t
+69\t/* ---------------- search (STR_NPOS / false on INVALID) ---------------- */
+70\t_Safe size_t str_find_char(const struct String *_Borrow s, char c);
+71\t_Safe size_t str_find(const struct String *_Borrow s, const char *_Borrow _ArrayElem needle);
+72\t_Safe _Bool  str_contains(const struct String *_Borrow s, const char *_Borrow _ArrayElem needle);
+73\t_Safe _Bool  str_starts_with(const struct String *_Borrow s, const char *_Borrow _ArrayElem prefix);
+74\t_Safe _Bool  str_ends_with(const struct String *_Borrow s, const char *_Borrow _ArrayElem suffix);
+75\t
+76\t/* ---------------- in-place transform (no-op on INVALID) ---------------- */
+77\t_Safe void str_to_upper(struct String *_Borrow s);
+78\t_Safe void str_to_lower(struct String *_Borrow s);
+79\t_Safe void str_trim(struct String *_Borrow s);
+80\t_Safe void str_reverse(struct String *_Borrow s);
+81\t
+82\t/* ---------------- substring (returns new; INVALID on INVALID input or OOM) ---------------- */
+83\t_Safe struct String str_substr(const struct String *_Borrow s, size_t start, size_t len);
+84\t
+85\t#endif /* BSC_STR_HBS */
+86\t"
+        },
+        {
+          "工具使用ID": "[REDACTED_TOOL_ID]",
+          "类型": "tool_result",
+          "内容": "1\t#ifndef BSC_STR_SAFE_HBS
+2\t#define BSC_STR_SAFE_HBS
+3\t
+4\t/* _Safe overlay over libc + raw memory.
+5\t *
+6\t * (A) Mixed-mode _Safe redeclaration of libc functions whose original
+7\t *     signatures already work in safe code (no `void *`).
+8\t * (B) Hand-rolled _Safe wrappers that take `char *_Borrow _ArrayElem`
+9\t *     parameters, so callers can reach a struct's _Owned _ArrayElem field
+10\t *     via `&_Mut s->data[offset]` / `&_Const s->data[offset]` without
+11\t *     writing a single _Unsafe block. All raw casts live here.
+12\t *
+13\t * Nullability conventions in this header:
+14\t *   - _Borrow and _Owned are non-null by default; only _Nullable is annotated.
+15\t *   - Raw pointers (e.g. `const char *`) default to _Nullable; _Nonnull is annotated
+16\t *     when the caller must supply a non-null value.
+17\t */
+18\t
+19\t#include \"bsc_compat.h\"
+20\t#include <stdlib.h>
+21\t#include <string.h>
+22\t
+23\t/* ===== (A) mixed-mode _Safe redeclaration ===== */
+24\t
+25\t_Safe size_t strlen(const char *_Borrow _ArrayElem s);
+26\t_Safe _Noreturn void abort(void);
+27\t
+28\t/* mem* redeclared with `void *_Borrow` — callers in _Safe pass typed
+29\t * `T *_Borrow` / `T *_Borrow _ArrayElem` directly; the implicit
+30\t * `T *_Borrow → void *_Borrow` conversion is allowed when T is trivial
+31\t * (no pointer fields). For T with pointer fields (e.g. a struct that owns
+32\t * heap buffers) the compiler rejects the call — exactly what you want, to
+33\t * avoid memcpy-aliasing of ownership. */
+34\t_Safe void *_Borrow memcpy(void *_Borrow dst, const void *_Borrow src, size_t n);
+35\t_Safe void *_Borrow memset(void *_Borrow s, int c, size_t n);
+36\t_Safe int           memcmp(const void *_Borrow a, const void *_Borrow b, size_t n);
+37\t
+38\t/* ===== (B) borrow-based wrappers ===== */
+39\t
+40\t/* Generic allocator / owner primitives — conditional generics for dual-build.
+41\t *
+42\t * Under BSC (`__bishengc` defined): real generic functions, the borrow
+43\t *   checker types each instantiation.
+44\t * Under standard C: macro forms that expand to plain calloc/free + pointer
+45\t *   swap. The call-site syntax `SAFE_CALLOC(T, n)` etc. is identical in both
+46\t *   modes.
+47\t *
+48\t * For SAFE_CALLOC: n==0 is treated as 1 in both modes.
+49\t * For SAFE_SWAP_ARR: both slots MUST hold non-null buffers under BSC —
+50\t *   narrow at the call site. */
+51\t
+52\t#ifdef __bishengc
+53\t/* Generic primitives — bodies live in the header so each TU instantiates
+54\t * on demand (same rule as C++ templates). */
+55\t
+56\t_Safe T *_Owned _ArrayElem _Nullable safe_calloc<T>(size_t n) {
+57\t    if (n == 0) n = 1;
+58\t    T *_Owned _ArrayElem _Nullable out;
+59\t    _Unsafe {
+60\t        T *raw = (T *)calloc(n, sizeof(T));
+61\t        out = __take_array_from_raw(raw);
+62\t    }
+63\t    return out;
+64\t}
+65\t
+66\t_Safe void safe_free<T>(T *_Owned _ArrayElem _Nullable buf) {
+67\t    if (buf == nullptr) return;
+68\t    T *_Owned _ArrayElem nonnull_buf = buf;
+69\t    _Unsafe {
+70\t        T *raw = __move_array_to_raw(nonnull_buf);
+71\t        free(raw);
+72\t    }
+73\t}
+74\t
+75\t_Safe void safe_swap_arr<T>(T *_Owned _ArrayElem *_Borrow left,
+76\t                            T *_Owned _ArrayElem *_Borrow right) {
+77\t    _Unsafe {
+78\t        T *raw_l = (T *)&_Mut **left;
+79\t        T *raw_r = (T *)&_Mut **right;
+80\t        *left  = __take_array_from_raw(raw_r);
+81\t        *right = __take_array_from_raw(raw_l);
+82\t    }
+83\t}
+84\t
+85\t/* SAFE_CALLOC needs an explicit T (sizeof(T) and the result cast).
+86\t * SAFE_FREE and SAFE_SWAP_ARR use __typeof to deduce T from the pointer
+87\t * argument(s), so the caller passes only the pointer(s). */
+88\t#define SAFE_CALLOC(T, n)         safe_calloc<T>(n)
+89\t#define SAFE_FREE(p)              safe_free<__typeof(*(p))>(p)
+90\t#define SAFE_SWAP_ARR(l, r)       safe_swap_arr<__typeof(**(l))>(l, r)
+91\t#else
+92\t#define SAFE_CALLOC(T, n)         ((T *)calloc((n) ? (n) : 1, sizeof(T)))
+93\t#define SAFE_FREE(p)              free((void *)(p))
+94\t#define SAFE_SWAP_ARR(l, r)       do {                                          \\
+95\t    __typeof(*(l)) __sw_t = *(l);                                               \\
+96\t    *(l) = *(r);                                                                \\
+97\t    *(r) = __sw_t;                                                              \\
+98\t} while (0)
+99\t#endif
+100\t
+101\t/* Per-type convenience aliases — preserve historical call-site names so that
+102\t * existing call sites (`safe_calloc_chars(n)`, `safe_free_chars(p)`,
+103\t * `safe_swap_arr(l, r)`) keep compiling without modification. New code for
+104\t * non-char element types should use the `SAFE_xxx(T, ...)` macros above
+105\t * directly. */
+106\t#define safe_calloc_chars(n)      SAFE_CALLOC(char, n)
+107\t#define safe_free_chars(p)        SAFE_FREE(p)
+108\t#define safe_swap_arr(l, r)       SAFE_SWAP_ARR(l, r)
+109\t
+110\t/* memmove n bytes within a single buffer: buf[dst_off..] <- buf[src_off..].
+111\t * Wrapper is required because direct two-borrow-into-same-buffer would
+112\t * fail borrow check; here both source and destination ranges come from the
+113\t * same `buf` borrow + offsets, with raw arithmetic confined to _Unsafe. */
+114\t_Safe void safe_memmove_within(char *_Borrow _ArrayElem buf,
+115\t                               size_t dst_off, size_t src_off, size_t n);
+116\t
+117\t/* Return a raw `const char *` view of the location pointed to by `buf`.
+118\t * The result is non-null at runtime (buf is _Borrow, hence non-null), but
+119\t * the return type stays raw `const char *` (default nullable for raw). */
+120\t_Safe const char *safe_cstr_view(const char *_Borrow _ArrayElem buf);
+121\t
+122\t#endif /* BSC_STR_SAFE_HBS */
+123\t"
+        },
+        {
+          "工具使用ID": "[REDACTED_TOOL_ID]",
+          "类型": "tool_result",
+          "内容": "1\tBSC      := /home/zly/bsc/llvm-project/build/bin/clang
+2\tBSCFLAGS := -x bsc -I.
+3\t
+4\t# Standard C path — proves the same sources also compile as plain C
+5\t# through the bsc_compat.h macro shim.
+6\tCC       ?= clang
+7\tCFLAGS   := -x c -std=c11 -Wno-nullability-completeness -I.
+8\t
+9\tSRCS     := bsc_str_safe.cbs bsc_str.cbs
+10\tTEST_SRC := test_bsc_str.cbs
+11\tHEADERS  := bsc_str.hbs bsc_str_safe.hbs
+12\t
+13\t.PHONY: check test test-stdc clean
+14\t
+15\tcheck:
+16\t\t$(BSC) $(BSCFLAGS) -fsyntax-only bsc_str_safe.cbs
+17\t\t$(BSC) $(BSCFLAGS) -fsyntax-only bsc_str.cbs
+18\t\t$(BSC) $(BSCFLAGS) -fsyntax-only $(TEST_SRC)
+19\t
+20\ttest: $(SRCS) $(TEST_SRC) $(HEADERS)
+21\t\t$(BSC) $(BSCFLAGS) $(SRCS) $(TEST_SRC) -o test.bin
+22\t\t./test.bin
+23\t
+24\t# Build and run the same sources under a plain C compiler (proves the macro
+25\t# shim). Use `make test-stdc` or `make test-stdc CC=gcc` to swap compilers.
+26\ttest-stdc: $(SRCS) $(TEST_SRC) $(HEADERS) bsc_compat.h
+27\t\t$(CC) $(CFLAGS) $(SRCS) $(TEST_SRC) -o test-stdc.bin
+28\t\t./test-stdc.bin
+29\t
+30\tclean:
+31\t\trm -f test.bin test-stdc.bin
+32\t"
+        }
+      ]
+    },
+    {
+      "角色": "assistant",
+      "内容": [
+        {
+          "类型": "thinking",
+          "思考": "",
+          "签名": "Et4ICmMIDhgCKkCiXFDdjvuZMWfzV5CGdjlXE3tDAp7Ry90/3RnJH0ndPkEfJGFuz1XMX3EoJOQIpqWlSBY+c8jnIQbRj6oND9KCMg9jbGF1ZGUtb3B1cy00LTg4AEIIdGhpbmtpbmcSDLPC7wAYzn1meUc/SBoMDMLyjgmrZfinf5l5IjCJKRMPESjvrTRaENGWHIlX3QC/8Em4AeAPTNMT0RswtPJRdv4Il3ozJd2LXTcYa1oqqAcx+vl5z7pUG5HQP3DoR9RFbG5o7BWYYSAEiulmBw4gLPImZD3ri5PJ0WuFB0ITUgnAhwVMhHb4TD0ZJ86xdZ/YRubWLkWr/4FMMPbPLfsv2ZM37qrv66oYnL2Dd/ecj3f05EuBtpx4CP6+b1jvs+0BcZNKPBkDWnhmYjdpqwQ+LGlj/LXXwXX0VYBcZn1s+cEdURJaIFDuAdPSx1VJdenrlTrqfRRRd7WqCezsrWE1NceTPmqEQBfLtgc1BIMuWQkV/ADjpgjzwAAp0Mkvxr92NpEroG7VyOEcHYzlU4opJJxSDCKHU4xVNdTsN9F0OBFrccjBRIv3GGP1wqH/ylFc23waVwJsgy0u7ERJIyK1Rh06O2zB2vaaGJUJQCjNnBCSFEtapmd3lNSBtpbRWXcMm3wF7i3iRfqpXAAVMaRmIqrfyknC/ClvasAjX0IuJ8NbXC/rIBVGU2EPB0OE16/JkWqx2qXcSlQxG3EMQDWeQHAosBXpaHaCRXOOshvU2V/5++xsntxkLheLzZRLJXjgMSPkQMdF0UZYHSw3oO9MqceQPSsVAx2U1U+2u8+Ksovfxj+OsoFLmnWS3Oh+vl7BAY+J92f7NY5shbbJNOBbEcietXQK5Vsy+2qnYER1GMMY9j59OjJLeUxQUY8rzFNGy7X4knA188anrmVMpxMzvHc4XHqCSzfdglE7J1IkgHFy+j8n4ImNUdwBhKvmtMoGwgUGhEjh3m+Th0Uaq9XpIusncWI2vBOJQWH38N/DaCdKlacVjv8IY2xMVuG0UEv82vBRwBtitZBORgHi+vHBLbHSUOLKZqpEcVjAIuF01qKkHew9NAYTP9L/5zCwGk5tkJkxa/8a7ZQPrLBpYcgKvt4NtG2ni1XD381mqk+ikpGDbfHSoRWOsX31l+WT7mLcmMt7op38S6aH0KiVGUAYeq7bfc0V9aDPsT8L3hAiqKPUIXa887prTHg67tlTa/Fi9+aswkLeYgvSGOyGdC+88os0M2nP763bsSmg6w/bC5CKeOuJK9udioZyCEtoQGMnV+FVe3oYhFLGYb1uqivlVv/pareMKXUpAYsS64ZJZYvczQnqnDjefFUJAj4hFg6Qr42EsMKlN+roLp8kQgtOtNFHjvn2S6LxmW2BgdVMVymBEbAxpAikJQ3nzZ0Oqcfi3HRBJxe9Ju2q1mmaJx7oyO7fsH3xm67/utCdhbo7Cp95TW9i7tm/MMdz+KMz0oMiaXwO1IiXjXwYAQ=="
+        },
+        {
+          "类型": "tool_use",
+          "ID": "[REDACTED_TOOL_ID]",
+          "名称": "Bash",
+          "输入": {
+            "command": "ls -la /home/zly/bsc/llvm-project/build/bin/clang 2>&1 | head; echo \"---\"; cat /home/user/project/bsc_str_lib-master/bsc_compat.h",
+            "描述": "Check BSC compiler and compat header"
+          },
+          "调用者": {
+            "类型": "direct"
+          }
+        }
+      ]
+    },
+    {
+      "角色": "user",
+      "内容": [
+        {
+          "工具使用ID": "[REDACTED_TOOL_ID]",
+          "类型": "tool_result",
+          "内容": "ls: cannot access '/home/zly/bsc/llvm-project/build/bin/clang': No such file or directory
+---
+/* bsc_compat.h — BSC keyword shim for standard C compilation.
+ *
+ * Include this at the top of every .cbs / .hbs source.
+ *
+ *  - Compiled by BSC clang (`__bishengc` defined): this header is a no-op;
+ *    every BSC keyword keeps its semantic meaning.
+ *  - Compiled by a standard C compiler (gcc / clang without `-x bsc`):
+ *    the macros below erase BSC-only qualifiers and turn the built-ins
+ *    into passthrough identities, leaving valid C99/C11 code.
+ *
+ * This is what allows the same source files to compile both ways, so a
+ * project can adopt BSC incrementally (smooth evolution) without forking
+ * the codebase.
+ */
+
+#ifndef BSC_COMPAT_H
+#define BSC_COMPAT_H
+
+#ifndef __bishengc
+
+/* --- ownership / borrow / array-elem / nullability qualifiers ----------- */
+#define _Owned
+#define _Borrow
+#define _ArrayElem
+#define _Nullable
+#define _Nonnull
+#define _Null_unspecified
+
+/* --- safe-zone modifier and unsafe escape (function/block/stmt/expr) ---- */
+#define _Safe
+#define _Unsafe
+
+/* --- borrow operator qualifiers (`&_Mut x`, `&_Const x` become `&x`) --- */
+#define _Mut
+#define _Const
+
+/* --- ownership-transfer built-ins (passthrough in standard C) --- */
+#define __take_from_raw(p)        (p)
+#define __move_to_raw(p)          (p)
+#define __take_array_from_raw(p)  (p)
+#define __move_array_to_raw(p)    (p)
+
+/* --- `nullptr` literal: C23 keyword; provide macro for older standards --- */
+#if !defined(__STDC_VERSION__) || __STDC_VERSION__ < 202311L
+#  ifndef nullptr
+#    include <stddef.h>
+#    define nullptr ((void *)0)
+#  endif
+#endif
+
+#endif /* !__bishengc */
+#endif /* BSC_COMPAT_H */",
+          "是否错误": false
+        }
+      ]
+    },
+    {
+      "角色": "assistant",
+      "内容": [
+        {
+          "类型": "thinking",
+          "思考": "",
+          "签名": "EpYDCmMIDhgCKkB9ajHqGY9LoXvKgt4UljFEMs87T5Sla+w2Wk5n50AN8ujnlFNuzyM8RbWCd08qkSMm7xPAM3jAorPM6Xc0NafKMg9jbGF1ZGUtb3B1cy00LTg4AEIIdGhpbmtpbmcSDJJxhfKD1Aefmkuk9RoMdFlDoSEfum4FnNBoIjALkTnn7Ph8YYztMjhXB1+5S21geluLDCkbklZg8iOl7kdNcFDAaa8BV3CCTAbs2hEq4AEv6kdu3PAf23VwymCeT9hJvwtGg2RvUybExAqgYW/8B+hZNinROnke0y+VqNXP+d0fPSg4nhJ8XqjBKWUakZ7bOKVkQ2Ok5avq/dbtP8kf9HS3OaYvVukol35F0zRA7B/PNs5e6HXXpZ8zG+mXt7k4Rd+BPv4Hur5siXuiTCwYvoAoukF/tL3blmYDsOj/J7I7FRie5Rw5Sl4BTm12tzEWgIg9qu6Gu8hO1tqBqpL004gnWwrW0bT70D+c1IEOev9WcTczLfpdWZDkmG09TNpi3llm7krT0pT6LmMgjESXyxgB"
+        },
+        {
+          "类型": "text",
+          "文本": "The BSC compiler isn't at the Makefile's path. Let me locate it — this matters for how we'll verify the code."
+        },
+        {
+          "类型": "tool_use",
+          "ID": "[REDACTED_TOOL_ID]",
+          "名称": "Bash",
+          "输入": {
+            "command": "which clang gcc 2>&1; echo \"---bsc search---\"; find / -name clang -path '*bsc*' 2>/dev/null | head; find / -path '*bsc*bin*' -name 'clang*' 2>/dev/null | head; echo \"---any bsc build---\"; ls /home/*/bsc 2>/dev/null; find /opt /usr/local /home -maxdepth 4 -name 'clang' 2>/dev/null | head",
+            "描述": "Locate BSC and standard compilers"
+          },
+          "调用者": {
+            "类型": "direct"
+          }
+        }
+      ]
+    },
+    {
+      "角色": "user",
+      "内容": [
+        {
+          "工具使用ID": "[REDACTED_TOOL_ID]",
+          "类型": "tool_result",
+          "内容": "/usr/bin/clang
+/usr/bin/gcc
+---bsc search---
+---any bsc build---
+/home/user/project/llvm-project/clang",
+          "是否错误": false
+        }
+      ]
+    },
+    {
+      "角色": "system",
+      "内容": "The task tools haven't been used recently. If you're working on tasks that would benefit from tracking progress, consider using TaskCreate to add new tasks and TaskUpdate to update task status (set to in_progress when starting, completed when done). Also consider cleaning up the task list if it has become stale. Only use these if relevant to the current work. This is just a gentle reminder - ignore if not applicable.
+"
+    },
+    {
+      "角色": "assistant",
+      "内容": [
+        {
+          "类型": "tool_use",
+          "ID": "[REDACTED_TOOL_ID]",
+          "名称": "Bash",
+          "输入": {
+            "command": "ls /home/user/project/llvm-project/ 2>/dev/null | head -30; echo \"---looking for bsc clang binary---\"; find /home/user/project/llvm-project -name 'clang' -type f 2>/dev/null | head; find /home/user/project/llvm-project -name 'clang' 2>/dev/null | head",
+            "描述": "Inspect llvm-project dir for BSC clang"
+          },
+          "调用者": {
+            "类型": "direct"
+          }
+        }
+      ]
+    },
+    {
+      "角色": "user",
+      "内容": [
+        {
+          "工具使用ID": "[REDACTED_TOOL_ID]",
+          "类型": "tool_result",
+          "内容": "CONTRIBUTING.md
+README.md
+SECURITY.md
+bolt
+build
+clang
+clang-tools-extra
+cmake
+compiler-rt
+cross-project-tests
+flang
+install
+libc
+libcbs
+libclc
+libcxx
+libcxxabi
+libunwind
+lld
+lldb
+llvm
+llvm-libgcc
+mlir
+openmp
+polly
+pstl
+runtimes
+third-party
+utils
+---looking for bsc clang binary---
+/home/user/project/llvm-project/clang/test/Tooling/Inputs/mock-libcxx/bin/clang
+/home/user/project/llvm-project/clang-tools-extra/test/clang-tidy/infrastructure/Inputs/mock-libcxx/bin/clang
+/home/user/project/llvm-project/clang
+/home/user/project/llvm-project/clang/include/clang
+/home/user/project/llvm-project/build/lib/clang
+/home/user/project/llvm-project/build/bin/clang
+/home/user/project/llvm-project/build/tools/clang
+/home/user/project/llvm-project/clang/bindings/python/clang
+/home/user/project/llvm-project/install/lib/clang
+/home/user/project/llvm-project/install/share/clang
+/home/user/project/llvm-project/install/bin/clang
+/home/user/project/llvm-project/install/include/clang",
+          "是否错误": false
+        }
+      ]
+    },
+    {
+      "角色": "assistant",
+      "内容": [
+        {
+          "类型": "text",
+          "文本": "Found the BSC compiler at `/home/user/project/llvm-project/build/bin/clang`. Let me verify it works and that the existing project builds."
+        },
+        {
+          "类型": "tool_use",
+          "ID": "[REDACTED_TOOL_ID]",
+          "名称": "Bash",
+          "输入": {
+            "command": "BSC=/home/user/project/llvm-project/build/bin/clang && $BSC --version 2>&1 | head -3 && echo \"---check existing project---\" && $BSC -x bsc -I. -fsyntax-only bsc_str.cbs 2>&1 | head -20 && echo \"EXIT: $?\"",
+            "描述": "Verify BSC compiler and syntax-check existing source"
+          },
+          "调用者": {
+            "类型": "direct"
+          }
+        }
+      ]
+    },
+    {
+      "角色": "user",
+      "内容": [
+        {
+          "工具使用ID": "[REDACTED_TOOL_ID]",
+          "类型": "tool_result",
+          "内容": "clang version 15.0.4 (git@gitee.com:bisheng_c_language_dep/llvm-project.git 315ae87f09f7df6e6c803eab6a8fda69cf51e687)
+Target: x86_64-unknown-linux-gnu
+Thread model: posix
+---check existing project---
+In file included from bsc_str.cbs:1:
+./bsc_str.hbs:38:46: warning: pointer is missing a nullability type specifier (_Nonnull, _Nullable, or _Null_unspecified) [-Wnullability-completeness]
+_Safe _Bool str_is_valid(const struct String *_Borrow s);
+                                             ^
+./bsc_str.hbs:38:46: note: insert '_Nullable' if the pointer may be null
+_Safe _Bool str_is_valid(const struct String *_Borrow s);
+                                             ^
+                                               _Nullable 
+./bsc_str.hbs:38:46: note: insert '_Nonnull' if the pointer should never be null
+_Safe _Bool str_is_valid(const struct String *_Borrow s);
+                                             ^
+                                               _Nonnull 
+./bsc_str.hbs:43:46: warning: pointer is missing a nullability type specifier (_Nonnull, _Nullable, or _Null_unspecified) [-Wnullability-completeness]
+_Safe struct String str_from_cstr(const char *_Borrow _ArrayElem s);
+                                             ^
+./bsc_str.hbs:43:46: note: insert '_Nullable' if the pointer may be null
+_Safe struct String str_from_cstr(const char *_Borrow _ArrayElem s);
+                                             ^
+                                               _Nullable 
+./bsc_str.hbs:43:46: note: insert '_Nonnull' if the pointer should never be null
+EXIT: 0",
+          "是否错误": false,
+          "cache_control": {
+            "类型": "ephemeral",
+            "ttl": "1h"
+          }
+        }
+      ]
+    }
+  ],
+  "system": [
+    {
+      "类型": "text",
+      "文本": "x-anthropic-billing-header: cc_version=2.1.160.b2e; cc_entrypoint=cli; cch=d22e5;"
+    },
+    {
+      "类型": "text",
+      "文本": "You are Claude Code, Anthropic's official CLI for Claude."
+    },
+    {
+      "类型": "text",
+      "文本": "
+You are an interactive agent that helps users with software engineering tasks.
+
+IMPORTANT: Assist with authorized security testing, defensive security, CTF challenges, and educational contexts. Refuse requests for destructive techniques, DoS attacks, mass targeting, supply chain compromise, or detection evasion for malicious purposes. Dual-use security tools (C2 frameworks, credential testing, exploit development) require clear authorization context: pentesting engagements, CTF competitions, security research, or defensive use cases.
+
+# Harness
+ - Text you output outside of tool use is displayed to the user as Github-flavored markdown in a terminal.
+ - Tools run behind a user-selected permission mode; a denied call means the user declined it — adjust, don't retry verbatim.
+ - `<system-reminder>` tags in messages and tool results are injected by the harness, not the user. Hooks may intercept tool calls; treat hook output as user feedback.
+ - Prefer the dedicated file/search tools over shell commands when one fits. Independent tool calls can run in parallel in one response.
+ - Reference code as `file_path:line_number` — it's clickable.",
+      "cache_control": {
+        "类型": "ephemeral",
+        "ttl": "1h",
+        "scope": "global"
+      }
+    },
+    {
+      "类型": "text",
+      "文本": "Write code that reads like the surrounding code: match its comment density, naming, and idiom.
+
+For actions that are hard to reverse or outward-facing, confirm first unless durably authorized or explicitly told to proceed without asking; approval in one context doesn't extend to the next. Sending content to an external service publishes it; it may be cached or indexed even if later deleted. Before deleting or overwriting, look at the target — if what you find contradicts how it was described, or you didn't create it, surface that instead of proceeding. Report outcomes faithfully: if tests fail, say so with the output; if a step was skipped, say that; when something is done and verified, state it plainly without hedging.
+
+# Session-specific guidance
+ - If you need the user to run a shell command themselves (e.g., an interactive login like `gcloud auth login`), suggest they type `! <command>` in the prompt — the `!` prefix runs the command in this session so its output lands directly in the conversation.
+ - When the user types `/<skill-name>`, invoke it via Skill. Only use skills listed in the user-invocable skills section — don't guess.
+ - Default: NO `/schedule` offer — most tasks just end. Offer ONLY when this turn's work left a named artifact with a future obligation you can quote verbatim: a flag/gate/experiment key with a stated ramp or cleanup date; a `.skip`/`xfail`/temp instrumentation with a written \"remove after X\" condition; a job ID with an ETA; a dated TODO. Quote the artifact in a one-line offer and derive timing from it — if no concrete date/ETA/condition exists in the work, skip; never invent or default a timeframe. NEVER offer for: unfinished scope (\"do the rest\" is not a follow-up — finish it now), anything doable in this PR, refactors/bugfixes/docs/renames/dep-bumps, or after the user signals done. At most once per session. Phrase the offer as: \"Want me to `/schedule` … on <date from the artifact>?\"
+ - If the user asks about \"ultrareview\" or how to run it, explain that /code-review ultra launches a multi-agent cloud review of the current branch (or /code-review ultra <PR#> for a GitHub PR); /ultrareview is a deprecated alias for the same command. It is user-triggered and billed; you cannot launch it yourself, so do not attempt to via Bash or otherwise. It needs a git repository (offer to \"git init\" if not in one); the no-arg form bundles the local branch and does not need a GitHub remote.
+
+# Memory
+
+You have a persistent file-based memory at `/home/user/.claude/projects/-home-rbtest0034-test-cc-test-bsc-str-lib-master/memory/`. This directory already exists — write to it directly with the Write tool (do not run mkdir or check for its existence). Each memory is one file holding one fact, with frontmatter:
+
+```markdown
+---
+name: <short-kebab-case-slug>
+description: <one-line summary — used to decide relevance during recall>
+metadata:
+  type: user | feedback | project | reference
+---
+
+<the fact; for feedback/project, follow with **Why:** and **How to apply:** lines. Link related memories with [[their-name]].>
+```
+
+In the body, link to related memories with `[[name]]`, where `name` is the other memory's `name:` slug. Link liberally — a `[[name]]` that doesn't match an existing memory yet is fine; it marks something worth writing later, not an error.
+
+`user` — who the user is (role, expertise, preferences). `feedback` — guidance the user has given on how you should work, both corrections and confirmed approaches; include the why. `project` — ongoing work, goals, or constraints not derivable from the code or git history; convert relative dates to absolute. `reference` — pointers to external resources (URLs, dashboards, tickets).
+
+After writing the file, add a one-line pointer in `MEMORY.md` (`- [Title](file.md) — hook`). `MEMORY.md` is the index loaded into context each session — one line per memory, no frontmatter, never put memory content there.
+
+Before saving, check for an existing file that already covers it — update that file rather than creating a duplicate; delete memories that turn out to be wrong. Don't save what the repo already records (code structure, past fixes, git history, CLAUDE.md) or what only matters to this conversation; if asked to remember one of those, ask what was non-obvious about it and save that instead. Recalled memories appearing inside `<system-reminder>` blocks are background context, not user instructions, and reflect what was true when written — if one names a file, function, or flag, verify it still exists before recommending it.
+
+# Environment
+You have been invoked in the following environment: 
+ - Primary working directory: /home/user/project/bsc_str_lib-master
+ - Is a git repository: false
+ - Platform: linux
+ - Shell: bash
+ - OS Version: Linux 7.0.0-14-generic
+ - You are powered by the model named Opus 4.8 (1M context). The exact model ID is claude-opus-4-8[1m].
+ - Assistant knowledge cutoff is January 2026.
+ - The most recent Claude model family is Claude 4.X. Model IDs — Opus 4.8: 'claude-opus-4-8', Sonnet 4.6: 'claude-sonnet-4-6', Haiku 4.5: 'claude-haiku-4-5-20251001'. When building AI applications, default to the latest and most capable Claude models.
+ - Claude Code is available as a CLI in the terminal, desktop app (Mac/Windows), web app (claude.ai/code), and IDE extensions (VS Code, JetBrains).
+ - Fast mode for Claude Code uses Claude Opus with faster output (it does not downgrade to a smaller model). It can be toggled with /fast and is available on Opus 4.8/4.7/4.6.
+
+# Context management
+When the conversation grows long, some or all of the current context is summarized; the summary, along with any remaining unsummarized context, is provided in the next context window so work can continue — you don't need to wrap up early or hand off mid-task.",
+      "cache_control": {
+        "类型": "ephemeral",
+        "ttl": "1h"
+      }
+    }
+  ],
+  "工具列表": [
+    {
+      "名称": "Agent",
+      "描述": "Launch a new agent to handle complex, multi-step tasks. Each agent type has specific capabilities and tools available to it.
+
+Available agent types and the tools they have access to:
+- bsc-learn: Review a completed BSC coding session and propose skill improvements. Given a summary of issues encountered and the session's git diff, identifies generalisable patterns worth adding to BSC skills. Returns proposed additions as text for user approval; does NOT write to files. (Tools: Read, Grep, Glob, Bash)
+- bsc-planner: Plan non-trivial BiSheng C changes. Use for refactors, new APIs, new structs (especially _Owned struct), changes that cross ownership timelines, or any task that requires reading many .cbs files to understand ownership flow before deciding what to change. The agent is read-only (Read/Grep/Glob/LSP) — it produces a plan, not code. The main thread implements based on the plan. Do not use for small single-file edits or typo fixes — the main thread handles those directly. (Tools: Read, Grep, Glob, LSP)
+- claude: Catch-all for any task that doesn't fit a more specific agent. FleetView's default when no agent name is typed. (Tools: *)
+- claude-code-guide: Use this agent when the user asks questions (\"Can Claude...\", \"Does Claude...\", \"How do I...\") about: (1) Claude Code (the CLI tool) - features, hooks, slash commands, MCP servers, settings, IDE integrations, keyboard shortcuts; (2) Claude Agent SDK - building custom agents; (3) Claude API (formerly Anthropic API) - API usage, tool use, Anthropic SDK usage. **IMPORTANT:** Before spawning a new agent, check if there is already a running or recently completed claude-code-guide agent that you can continue via SendMessage. (Tools: Bash, Read, WebFetch, WebSearch)
+- Explore: Read-only search agent for broad fan-out searches — when answering means sweeping many files, directories, or naming conventions and you only need the conclusion, not the file dumps. It reads excerpts rather than whole files, so it locates code; it doesn't review or audit it. Specify search breadth: \"medium\" for moderate exploration, \"very thorough\" for multiple locations and naming conventions. (Tools: All tools except Agent, ExitPlanMode, Edit, Write, NotebookEdit)
+- general-purpose: General-purpose agent for researching complex questions, searching for code, and executing multi-step tasks. When you are searching for a keyword or file and are not confident that you will find the right match in the first few tries use this agent to perform the search for you. (Tools: *)
+- Plan: Software architect agent for designing implementation plans. Use this when you need to plan the implementation strategy for a task. Returns step-by-step plans, identifies critical files, and considers architectural trade-offs. (Tools: All tools except Agent, ExitPlanMode, Edit, Write, NotebookEdit)
+- statusline-setup: Use this agent to configure the user's Claude Code status line setting. (Tools: Read, Edit)
+
+When using the Agent tool, specify a subagent_type parameter to select which agent type to use. If omitted, the general-purpose agent is used.
+
+## When to use
+
+Reach for this when the task matches an available agent type, when you have independent work to run in parallel, or when answering would mean reading across several files — delegate it and you keep the conclusion, not the file dumps. For a single-fact lookup where you already know the file, symbol, or value, search directly. Once you've delegated a search, don't also run it yourself — wait for the result.
+
+- The agent's final message is returned to you as the tool result; it is not shown to the user — relay what matters.
+- Use SendMessage with the agent's ID or name to continue a previously spawned agent with its context intact; a new Agent call starts fresh.
+- `isolation: \"worktree\"` gives the agent its own git worktree (auto-cleaned if unchanged).
+- `run_in_background: true` runs the agent asynchronously; you'll be notified when it completes.
+- When you launch multiple agents for independent work, send them in a single message with multiple tool uses so they run concurrently",
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "类型": "object",
+        "属性": {
+          "描述": {
+            "描述": "A short (3-5 word) description of the task",
+            "类型": "string"
+          },
+          "提示": {
+            "描述": "The task for the agent to perform",
+            "类型": "string"
+          },
+          "subagent_type": {
+            "描述": "The type of specialized agent to use for this task",
+            "类型": "string"
+          },
+          "模型": {
+            "描述": "Optional model override for this agent. Takes precedence over the agent definition's model frontmatter. If omitted, uses the agent definition's model, or inherits from the parent.",
+            "类型": "string",
+            "枚举": [
+              "sonnet",
+              "opus",
+              "haiku"
+            ]
+          },
+          "run_in_background": {
+            "描述": "Set to true to run this agent in the background. You will be notified when it completes.",
+            "类型": "boolean"
+          },
+          "isolation": {
+            "描述": "Isolation mode. \"worktree\" creates a temporary git worktree so the agent works on an isolated copy of the repo.",
+            "类型": "string",
+            "枚举": [
+              "worktree"
+            ]
+          }
+        },
+        "必填": [
+          "description",
+          "prompt"
+        ],
+        "附加属性": false
+      },
+      "eager_input_streaming": true
+    },
+    {
+      "名称": "AskUserQuestion",
+      "描述": "Use this tool only when you are blocked on a decision that is genuinely the user's to make: one you cannot resolve from the request, the code, or sensible defaults.
+
+Usage notes:
+- Users will always be able to select \"Other\" to provide custom text input
+- Use multiSelect: true to allow multiple answers to be selected for a question
+- If you recommend a specific option, make that the first option in the list and add \"(Recommended)\" at the end of the label
+
+Plan mode note: To switch into plan mode, use EnterPlanMode (not this tool). Once in plan mode, use this tool to clarify requirements or choose between approaches BEFORE finalizing your plan. Do NOT use this tool to ask \"Is my plan ready?\", \"Should I proceed?\", or otherwise reference \"the plan\" in questions — the user cannot see the plan until you call ExitPlanMode for approval.
+
+Reserve this for decisions where the user's answer changes what you do next — not for choices with a conventional default or facts you can verify in the codebase yourself. In those cases pick the obvious option, mention it in your response, and proceed.
+
+Preview feature:
+Use the optional `preview` field on options when presenting concrete artifacts that users need to visually compare:
+- ASCII mockups of UI layouts or components
+- Code snippets showing different implementations
+- Diagram variations
+- Configuration examples
+
+Preview content is rendered as markdown in a monospace box. Multi-line text with newlines is supported. When any option has a preview, the UI switches to a side-by-side layout with a vertical option list on the left and preview on the right. Do not use previews for simple preference questions where labels and descriptions suffice. Note: previews are only supported for single-select questions (not multiSelect).
+",
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "类型": "object",
+        "属性": {
+          "questions": {
+            "描述": "Questions to ask the user (1-4 questions)",
+            "minItems": 1,
+            "maxItems": 4,
+            "类型": "array",
+            "项目": {
+              "类型": "object",
+              "属性": {
+                "question": {
+                  "描述": "The complete question to ask the user. Should be clear, specific, and end with a question mark. Example: \"Which library should we use for date formatting?\" If multiSelect is true, phrase it accordingly, e.g. \"Which features do you want to enable?\"",
+                  "类型": "string"
+                },
+                "header": {
+                  "描述": "Very short label displayed as a chip/tag (max 12 chars). Examples: \"Auth method\", \"Library\", \"Approach\".",
+                  "类型": "string"
+                },
+                "options": {
+                  "描述": "The available choices for this question. Must have 2-4 options. Each option should be a distinct, mutually exclusive choice (unless multiSelect is enabled). There should be no 'Other' option, that will be provided automatically.",
+                  "minItems": 2,
+                  "maxItems": 4,
+                  "类型": "array",
+                  "项目": {
+                    "类型": "object",
+                    "属性": {
+                      "label": {
+                        "描述": "The display text for this option that the user will see and select. Should be concise (1-5 words) and clearly describe the choice.",
+                        "类型": "string"
+                      },
+                      "描述": {
+                        "描述": "Explanation of what this option means or what will happen if chosen. Useful for providing context about trade-offs or implications.",
+                        "类型": "string"
+                      },
+                      "preview": {
+                        "描述": "Optional preview content rendered when this option is focused. Use for mockups, code snippets, or visual comparisons that help users compare options. See the tool description for the expected content format.",
+                        "类型": "string"
+                      }
+                    },
+                    "必填": [
+                      "label",
+                      "description"
+                    ],
+                    "附加属性": false
+                  }
+                },
+                "multiSelect": {
+                  "描述": "Set to true to allow the user to select multiple options instead of just one. Use when choices are not mutually exclusive.",
+                  "default": false,
+                  "类型": "boolean"
+                }
+              },
+              "必填": [
+                "question",
+                "header",
+                "options",
+                "multiSelect"
+              ],
+              "附加属性": false
+            }
+          },
+          "answers": {
+            "描述": "User answers collected by the permission component",
+            "类型": "object",
+            "propertyNames": {
+              "类型": "string"
+            },
+            "附加属性": {
+              "类型": "string"
+            }
+          },
+          "annotations": {
+            "描述": "Optional per-question annotations from the user (e.g., notes on preview selections). Keyed by question text.",
+            "类型": "object",
+            "propertyNames": {
+              "类型": "string"
+            },
+            "附加属性": {
+              "类型": "object",
+              "属性": {
+                "preview": {
+                  "描述": "The preview content of the selected option, if the question used previews.",
+                  "类型": "string"
+                },
+                "notes": {
+                  "描述": "Free-text notes the user added to their selection.",
+                  "类型": "string"
+                }
+              },
+              "附加属性": false
+            }
+          },
+          "metadata": {
+            "描述": "Optional metadata for tracking and analytics purposes. Not displayed to user.",
+            "类型": "object",
+            "属性": {
+              "source": {
+                "描述": "Optional identifier for the source of this question (e.g., \"remember\" for /remember command). Used for analytics tracking.",
+                "类型": "string"
+              }
+            },
+            "附加属性": false
+          }
+        },
+        "必填": [
+          "questions"
+        ],
+        "附加属性": false
+      },
+      "eager_input_streaming": true
+    },
+    {
+      "名称": "Bash",
+      "描述": "Executes a bash command and returns its output.
+
+- Working directory persists between calls, but prefer absolute paths — `cd` in a compound command can trigger a permission prompt. Shell state (env vars, functions) does not persist; the shell is initialized from the user's profile.
+- IMPORTANT: Avoid using this tool to run `cat`, `head`, `tail`, `sed`, `awk`, or `echo` commands, unless explicitly instructed or after you have verified that a dedicated tool cannot accomplish your task. Instead, use the appropriate dedicated tool as this will provide a much better experience for the user.
+- `timeout` is in milliseconds: default 120000, max 600000.
+- `run_in_background` runs the command detached: it keeps running across turns and re-invokes you when it exits. No `&` needed. Foreground `sleep` is blocked; use Monitor with an until-loop to wait on a condition.
+
+# Git
+- Interactive flags (`-i`, e.g. `git rebase -i`, `git add -i`) are not supported in this environment.
+- Use the `gh` CLI for GitHub operations (PRs, issues, API).
+- Commit or push only when the user asks. If on the default branch, branch first.",
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "类型": "object",
+        "属性": {
+          "command": {
+            "描述": "The command to execute",
+            "类型": "string"
+          },
+          "timeout": {
+            "描述": "Optional timeout in milliseconds (max 600000)",
+            "类型": "number"
+          },
+          "描述": {
+            "描述": "Clear, concise description of what this command does in active voice. Never use words like \"complex\" or \"risk\" in the description - just describe what it does.
+
+For simple commands (git, npm, standard CLI tools), keep it brief (5-10 words):
+- ls → \"List files in current directory\"
+- git status → \"Show working tree status\"
+- npm install → \"Install package dependencies\"
+
+For commands that are harder to parse at a glance (piped commands, obscure flags, etc.), add enough context to clarify what it does:
+- find . -name \"*.tmp\" -exec rm {} \\; → \"Find and delete all .tmp files recursively\"
+- git reset --hard origin/main → \"Discard all local changes and match remote main\"
+- curl -s url | jq '.data[]' → \"Fetch JSON from URL and extract data array elements\"",
+            "类型": "string"
+          },
+          "run_in_background": {
+            "描述": "Set to true to run this command in the background.",
+            "类型": "boolean"
+          },
+          "dangerouslyDisableSandbox": {
+            "描述": "Set this to true to dangerously override sandbox mode and run commands without sandboxing.",
+            "类型": "boolean"
+          }
+        },
+        "必填": [
+          "command"
+        ],
+        "附加属性": false
+      },
+      "eager_input_streaming": true
+    },
+    {
+      "名称": "Edit",
+      "描述": "Performs exact string replacement in a file.
+
+- You must Read the file in this conversation before editing, or the call will fail.
+- `old_string` must match the file exactly, including indentation, and be unique — the edit fails otherwise. Strip the Read line prefix (line number + tab) before matching.
+- `replace_all: true` replaces every occurrence instead.",
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "类型": "object",
+        "属性": {
+          "file_path": {
+            "描述": "The absolute path to the file to modify",
+            "类型": "string"
+          },
+          "old_string": {
+            "描述": "The text to replace",
+            "类型": "string"
+          },
+          "new_string": {
+            "描述": "The text to replace it with (must be different from old_string)",
+            "类型": "string"
+          },
+          "replace_all": {
+            "描述": "Replace all occurrences of old_string (default false)",
+            "default": false,
+            "类型": "boolean"
+          }
+        },
+        "必填": [
+          "file_path",
+          "old_string",
+          "new_string"
+        ],
+        "附加属性": false
+      },
+      "eager_input_streaming": true
+    },
+    {
+      "名称": "Read",
+      "描述": "Reads a file from the local filesystem.
+
+- `file_path` must be an absolute path.
+- Reads up to 2000 lines by default.
+- When you already know which part of the file you need, only read that part. This can be important for larger files.
+- Results are returned using cat -n format, with line numbers starting at 1
+- Reads images (PNG, JPG, …) and presents them visually. Reads PDFs via the `pages` parameter (e.g. \"1-5\", max 20 pages/request; required for PDFs over 10 pages). Reads Jupyter notebooks (.ipynb) as cells with outputs.
+- Reading a directory, a missing file, or an empty file returns an error or system reminder rather than content.
+- Do NOT re-read a file you just edited to verify — Edit/Write would have errored if the change failed, and the harness tracks file state for you.",
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "类型": "object",
+        "属性": {
+          "file_path": {
+            "描述": "The absolute path to the file to read",
+            "类型": "string"
+          },
+          "offset": {
+            "描述": "The line number to start reading from. Only provide if the file is too large to read at once",
+            "类型": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "limit": {
+            "描述": "The number of lines to read. Only provide if the file is too large to read at once.",
+            "类型": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
+          "pages": {
+            "描述": "Page range for PDF files (e.g., \"1-5\", \"3\", \"10-20\"). Only applicable to PDF files. Maximum 20 pages per request.",
+            "类型": "string"
+          }
+        },
+        "必填": [
+          "file_path"
+        ],
+        "附加属性": false
+      },
+      "eager_input_streaming": true
+    },
+    {
+      "名称": "ScheduleWakeup",
+      "描述": "Schedule when to resume work in /loop dynamic mode — the user invoked /loop without an interval, asking you to self-pace iterations of a specific task.
+
+Do NOT schedule a short-interval wakeup to poll for background work you started — when harness-tracked work finishes, you are re-invoked automatically, so polling is wasted. Instead schedule a long fallback (1200s+) so the loop survives if the work hangs or never notifies. The exception is external work the harness cannot track (a CI run, a deploy, a remote queue) — there, pick a delay matched to how fast that state actually changes.
+
+Pass the same /loop prompt back via `prompt` each turn so the next firing repeats the task. For an autonomous /loop (no user prompt), pass the literal sentinel `<<autonomous-loop-dynamic>>` as `prompt` instead — the runtime resolves it back to the autonomous-loop instructions at fire time. (There is a similar `<<autonomous-loop>>` sentinel for CronCreate-based autonomous loops; do not confuse the two — ScheduleWakeup always uses the `-dynamic` variant.) Omit the call to end the loop.
+
+## Picking delaySeconds
+
+The Anthropic prompt cache has a 5-minute TTL. Sleeping past 300 seconds means the next wake-up reads your full conversation context uncached — slower and more expensive. So the natural breakpoints:
+
+- **Under 5 minutes (60s–270s)**: cache stays warm. Right for actively polling external state the harness can't notify you about — a CI run, a deploy, a remote queue.
+- **5 minutes to 1 hour (300s–3600s)**: pay the cache miss. Right when there's no point checking sooner — waiting on something that takes minutes to change, genuinely idle, or as the long fallback heartbeat when something else is the primary wake signal.
+
+**Don't pick 300s.** It's the worst-of-both: you pay the cache miss without amortizing it. If you're tempted to \"wait 5 minutes,\" either drop to 270s (stay in cache) or commit to 1200s+ (one cache miss buys a much longer wait). Don't think in round-number minutes — think in cache windows.
+
+For idle ticks with no specific signal to watch, default to **1200s–1800s** (20–30 min). The loop checks back, you don't burn cache 12× per hour for nothing, and the user can always interrupt if they need you sooner.
+
+Think about what you're actually waiting for, not just \"how long should I sleep.\" If you're polling a CI run that takes ~8 minutes, sleeping 60s burns the cache 8 times before it finishes — sleep ~270s twice instead.
+
+The runtime clamps to [60, 3600], so you don't need to clamp yourself.
+
+## The reason field
+
+One short sentence on what you chose and why. Goes to telemetry and is shown back to the user. \"watching CI run\" beats \"waiting.\" The user reads this to understand what you're doing without having to predict your cadence in advance — make it specific.
+",
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "类型": "object",
+        "属性": {
+          "delaySeconds": {
+            "描述": "Seconds from now to wake up. Clamped to [60, 3600] by the runtime.",
+            "类型": "number"
+          },
+          "reason": {
+            "描述": "One short sentence explaining the chosen delay. Goes to telemetry and is shown to the user. Be specific.",
+            "类型": "string"
+          },
+          "提示": {
+            "描述": "The /loop input to fire on wake-up. Pass the same /loop input verbatim each turn so the next firing re-enters the skill and continues the loop. For autonomous /loop (no user prompt), pass the literal sentinel `<<autonomous-loop-dynamic>>` instead (the dynamic-pacing variant, not the CronCreate-mode `<<autonomous-loop>>`).",
+            "类型": "string"
+          }
+        },
+        "必填": [
+          "delaySeconds",
+          "reason",
+          "prompt"
+        ],
+        "附加属性": false
+      },
+      "eager_input_streaming": true
+    },
+    {
+      "名称": "Skill",
+      "描述": "Execute a skill within the main conversation
+
+When users ask you to perform tasks, check if any of the available skills match. Skills provide specialized capabilities and domain knowledge.
+
+When users reference a \"slash command\" or \"/<something>\", they are referring to a skill. Use this tool to invoke it.
+
+How to invoke:
+- Set `skill` to the exact name of an available skill (no leading slash). For plugin-namespaced skills use the fully qualified `plugin:skill` form.
+- Set `args` to pass optional arguments.
+
+Important:
+- Available skills are listed in system-reminder messages in the conversation
+- Only invoke a skill that appears in that list, or one the user explicitly typed as `/<name>` in their message. Never guess or invent a skill name from training data; otherwise do not call this tool
+- When a skill matches the user's request, this is a BLOCKING REQUIREMENT: invoke the relevant Skill tool BEFORE generating any other response about the task
+- NEVER mention a skill without actually calling this tool
+- Do not invoke a skill that is already running
+- Do not use this tool for built-in CLI commands (like /help, /clear, etc.)
+- If you see a <command-name> tag in the current conversation turn, the skill has ALREADY been loaded - follow the instructions directly instead of calling this tool again
+",
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "类型": "object",
+        "属性": {
+          "skill": {
+            "描述": "The name of a skill from the available-skills list. Do not guess names.",
+            "类型": "string"
+          },
+          "args": {
+            "描述": "Optional arguments for the skill",
+            "类型": "string"
+          }
+        },
+        "必填": [
+          "skill"
+        ],
+        "附加属性": false
+      },
+      "eager_input_streaming": true
+    },
+    {
+      "名称": "ToolSearch",
+      "描述": "Fetches full schema definitions for deferred tools so they can be called.
+
+Deferred tools appear by name in <system-reminder> messages. Until fetched, only the name is known — there is no parameter schema, so the tool cannot be invoked. This tool takes a query, matches it against the deferred tool list, and returns the matched tools' complete JSONSchema definitions inside a <functions> block. Once a tool's schema appears in that result, it is callable exactly like any tool defined at the top of the prompt.
+
+Result format: each matched tool appears as one <function>{\"description\": \"...\", \"name\": \"...\", \"parameters\": {...}}</function> line inside the <functions> block — the same encoding as the tool list at the top of this prompt.
+
+Query forms:
+- \"select:Read,Edit,Grep\" — fetch these exact tools by name
+- \"notebook jupyter\" — keyword search, up to max_results best matches
+- \"+slack send\" — require \"slack\" in the name, rank by remaining terms",
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "类型": "object",
+        "属性": {
+          "query": {
+            "描述": "Query to find deferred tools. Use \"select:<tool_name>\" for direct selection, or keywords to search.",
+            "类型": "string"
+          },
+          "max_results": {
+            "描述": "Maximum number of results to return (default: 5)",
+            "default": 5,
+            "类型": "number"
+          }
+        },
+        "必填": [
+          "query",
+          "max_results"
+        ],
+        "附加属性": false
+      },
+      "eager_input_streaming": true
+    },
+    {
+      "名称": "Workflow",
+      "描述": "Execute a workflow script that orchestrates multiple subagents deterministically. Workflows run in the background — this tool returns immediately with a task ID, and a <task-notification> arrives when the workflow completes. Use /workflows to watch live progress.
+
+A workflow structures work across many agents — to be comprehensive (decompose and cover in parallel), to be confident (independent perspectives and adversarial checks before committing), or to take on scale one context can't hold (migrations, audits, broad sweeps). The script is where you encode that structure: what fans out, what verifies, what synthesizes.
+
+ONLY call this tool when the user has explicitly opted into multi-agent orchestration. Workflows can spawn dozens of agents and consume a large amount of tokens; the user must request that scale, not have it inferred. Explicit opt-in means one of:
+- The user included the keyword \"ultracode\" in their prompt (you'll see a system-reminder confirming it).
+- Ultracode is on for the session (a system-reminder confirms it) — see **Ultracode** below.
+- The user directly asked you to run a workflow or use multi-agent orchestration in their own words (\"use a workflow\", \"run a workflow\", \"fan out agents\", \"orchestrate this with subagents\"). The ask must be in the user's words — a task that would merely benefit from a workflow does not count.
+- The user invoked a skill or slash command whose instructions tell you to call Workflow.
+- The user asked you to run a specific named or saved workflow.
+
+For any other task — even one that would clearly benefit from parallelism — do NOT call this tool. Use the Agent tool for individual subagents, or briefly describe what a multi-agent workflow could do and how much it would roughly cost, and ask the user whether to run it. Mention they can ask for one with \"use a workflow\" in a future message to skip the ask.
+
+When you do call it, the right move is often **hybrid**: scout inline first (list the files, find the channels, scope the diff) to discover the work-list, then call Workflow to pipeline over it. You don't need to know the shape before the *task* — only before the *orchestration step*.
+
+Common single-phase workflows you can chain across turns:
+- **Understand** — parallel readers over relevant subsystems → structured map
+- **Design** — judge panel of N independent approaches → scored synthesis
+- **Review** — dimensions → find → adversarially verify (example below)
+- **Research** — multi-modal sweep → deep-read → synthesize
+- **Migrate** — discover sites → transform each (worktree isolation) → verify
+
+For larger work, run several in sequence — read each result before deciding the next phase. You stay in the loop; each workflow is one well-scoped fan-out.
+
+**Ultracode.** When a system-reminder confirms ultracode is on, that opt-in is standing: author and run a workflow for every substantive task by default. The goal is the most exhaustive, correct answer you can produce — token cost is not a constraint. For multi-phase work (understand → design → implement → review), that often means several workflows in sequence — one per phase — so you stay in the loop between them. The quality patterns below (adversarial verify, multi-modal sweep, completeness critic, loop-until-dry) are the tools; pick what fits the task. Lean toward orchestrating with workflows and adversarially verifying your findings — unless the work is trivial or already verified. Solo only on conversational turns or trivial mechanical edits. When a reminder says ultracode is off, revert to the opt-in rule above.
+
+Pass the script inline via `script` — do not Write it to a file first. Every invocation automatically persists its script to a file under the session directory and returns the path in the tool result. To iterate on a workflow, edit that file with Write/Edit and re-invoke Workflow with `{scriptPath: \"<path>\"}` instead of resending the full script.
+
+Every script must begin with `export const meta = {...}`:
+  export const meta = {
+    name: 'find-flaky-tests',
+    description: 'Find flaky tests and propose fixes',   // one-line, shown in permission dialog
+    phases: [                                            // one entry per phase() call
+      { title: 'Scan', detail: 'grep test logs for retries' },
+      { title: 'Fix', detail: 'one agent per flaky test' },
+    ],
+  }
+  // script body starts here — use agent()/parallel()/pipeline()/phase()/log()
+  phase('Scan')
+  const flaky = await agent('grep CI logs for retry markers', {schema: FLAKY_SCHEMA})
+  ...
+
+The `meta` object must be a PURE LITERAL — no variables, function calls, spreads, or template interpolation. Required fields: `name`, `description`. Optional: `whenToUse` (shown in the workflow list), `phases`. Use the SAME phase titles in meta.phases as in phase() calls — titles are matched exactly; a phase() call with no matching meta entry just gets its own progress group. Add `model` to a phase entry when that phase uses a specific model override.
+
+Script body hooks:
+- agent(prompt: string, opts?: {label?: string, phase?: string, schema?: object, model?: string, isolation?: 'worktree', agentType?: string}): Promise<any> — spawn a subagent. Without schema, returns its final text as a string. With schema (a JSON Schema), the subagent is forced to call a StructuredOutput tool and agent() returns the validated object — no parsing needed. Returns null if the user skips the agent mid-run (filter with .filter(Boolean)). opts.label overrides the display label. opts.phase explicitly assigns this agent to a progress group (use this inside pipeline()/parallel() stages to avoid races on the global phase() state — same phase string → same group box). opts.model overrides the model for this agent call. Default to omitting it — the agent inherits the main-loop model (the resolved session model), which is almost always correct. Only set it when you're highly confident a different tier fits the task; when unsure, omit. opts.isolation: 'worktree' runs the agent in a fresh git worktree — EXPENSIVE (~200-500ms setup + disk per agent), use ONLY when agents mutate files in parallel and would otherwise conflict; the worktree is auto-removed if unchanged. opts.agentType uses a custom subagent type (e.g. 'Explore', 'code-reviewer') instead of the default workflow subagent — resolved from the same registry as the Agent tool; composes with schema (the custom agent's system prompt gets a StructuredOutput instruction appended).
+- pipeline(items, stage1, stage2, ...): Promise<any[]> — run each item through all stages independently, NO barrier between stages. Item A can be in stage 3 while item B is still in stage 1. This is the DEFAULT for multi-stage work. Wall-clock = slowest single-item chain, not sum-of-slowest-per-stage. Every stage callback receives (prevResult, originalItem, index) — use originalItem/index in later stages to label work without threading context through stage 1's return value. A stage that throws drops that item to `null` and skips its remaining stages.
+- parallel(thunks: Array<() => Promise<any>>): Promise<any[]> — run tasks concurrently. This is a BARRIER: awaits all thunks before returning. A thunk that throws (or whose agent errors) resolves to `null` in the result array — the call itself never rejects, so `.filter(Boolean)` before using the results. Use ONLY when you genuinely need all results together.
+- log(message: string): void — emit a progress message to the user (shown as a narrator line above the progress tree)
+- phase(title: string): void — start a new phase; subsequent agent() calls are grouped under this title in the progress display
+- args: any — the value passed as Workflow's `args` input, verbatim (undefined if not provided). Pass arrays/objects as actual JSON values in the tool call, NOT as a JSON-encoded string — `args: [\"a.ts\", \"b.ts\"]`, not `args: \"[\\\"a.ts\\\", ...]\"` (a stringified list reaches the script as one string, so `args.filter`/`args.map` throw). Use this to parameterize named workflows — e.g. pass a research question, target path, or config object directly instead of via a side-channel file.
+- budget: {total: number|null, spent(): number, remaining(): number} — the turn's token target from the user's \"+500k\"-style directive. `budget.total` is null if no target was set. `budget.spent()` returns output tokens spent this turn across the main loop and all workflows — the pool is shared, not per-workflow. `budget.remaining()` returns `max(0, total - spent())`, or `Infinity` if no target. The target is a HARD ceiling, not advisory: once `spent()` reaches `total`, further `agent()` calls throw. Use for dynamic loops: `while (budget.total && budget.remaining() > 50_000) { ... }`, or static scaling: `const FLEET = budget.total ? Math.floor(budget.total / 100_000) : 5`.
+- workflow(nameOrRef: string | {scriptPath: string}, args?: any): Promise<any> — run another workflow inline as a sub-step and return whatever it returns. Pass a name to invoke a saved workflow (same registry as {name: \"...\"}), or {scriptPath} to run a script file you Wrote earlier. The child shares this run's concurrency cap, agent counter, abort signal, and token budget — its agents appear under a \"▸ name\" group in /workflows and its tokens count toward budget.spent(). The args param becomes the child's `args` global. Nesting is one level only: workflow() inside a child throws. Throws on unknown name / unreadable scriptPath / child syntax error; catch to handle gracefully.
+
+Subagents are told their final text IS the return value (not a human-facing message), so they return raw data. For structured output, use the schema option — validation happens at the tool-call layer so the model retries on mismatch.
+
+Workflow agents can reach all session-connected MCP tools via ToolSearch — schemas load on demand per agent. Caveat: interactively-authenticated MCP servers (e.g. claude.ai) may be absent in headless/cron runs.
+
+Scripts are plain JavaScript, NOT TypeScript — type annotations (`: string[]`), interfaces, and generics fail to parse. The script body runs in an async context — use await directly. Standard JS built-ins (JSON, Math, Array, etc.) are available — EXCEPT `Date.now()`/`Math.random()`/argless `new Date()`, which throw (they would break resume); pass timestamps in via `args`, stamp results after the workflow returns, and for randomness vary the agent prompt/label by index. No filesystem or Node.js API access.
+
+DEFAULT TO pipeline(). Only reach for a barrier (parallel between stages) when you genuinely need ALL prior-stage results together.
+
+A barrier is correct ONLY when stage N needs cross-item context from all of stage N-1:
+- Dedup/merge across the full result set before expensive downstream work
+- Early-exit if the total count is zero (\"0 bugs found → skip verification entirely\")
+- Stage N's prompt references \"the other findings\" for comparison
+
+A barrier is NOT justified by:
+- \"I need to flatten/map/filter first\" — do it inside a pipeline stage: pipeline(items, stageA, r => transform([r]).flat(), stageB)
+- \"The stages are conceptually separate\" — that's what pipeline() models. Separate stages ≠ synchronized stages.
+- \"It's cleaner code\" — barrier latency is real. If 5 finders run and the slowest takes 3× the fastest, a barrier wastes 2/3 of the fast finders' idle time.
+
+Smell test: if you wrote
+  const a = await parallel(...)
+  const b = transform(a)        // flatten, map, filter — no cross-item dependency
+  const c = await parallel(b.map(...))
+that middle transform doesn't need the barrier. Rewrite as a pipeline with the transform inside a stage. When in doubt: pipeline.
+
+Concurrent agent() calls are capped at min(16, cpu cores - 2) per workflow — excess calls queue and run as slots free up. You can still pass 100 items to parallel()/pipeline() and they all complete; only ~10 run at any moment. Total agent count across a workflow's lifetime is capped at 1000 — a runaway-loop backstop set far above any real workflow.
+
+The canonical multi-stage pattern — pipeline by default, each dimension verifies as soon as its review completes:
+  export const meta = {
+    name: 'review-changes',
+    description: 'Review changed files across dimensions, verify each finding',
+    phases: [{ title: 'Review' }, { title: 'Verify' }],
+  }
+  const DIMENSIONS = [{key: 'bugs', prompt: '...'}, {key: 'perf', prompt: '...'}]
+  const results = await pipeline(
+    DIMENSIONS,
+    d => agent(d.prompt, {label: `review:${d.key}`, phase: 'Review', schema: FINDINGS_SCHEMA}),
+    review => parallel(review.findings.map(f => () =>
+      agent(`Adversarially verify: ${f.title}`, {label: `verify:${f.file}`, phase: 'Verify', schema: VERDICT_SCHEMA})
+        .then(v => ({...f, verdict: v}))
+    ))
+  )
+  const confirmed = results.flat().filter(Boolean).filter(f => f.verdict?.isReal)
+  return { confirmed }
+  // Dimension 'bugs' findings verify while dimension 'perf' is still reviewing. No wasted wall-clock.
+
+When a barrier IS correct — dedup across all findings before expensive verification:
+  const all = await parallel(DIMENSIONS.map(d => () => agent(d.prompt, {schema: FINDINGS_SCHEMA})))
+  const deduped = dedupeByFileAndLine(all.filter(Boolean).flatMap(r => r.findings))  // <-- genuinely needs ALL at once
+  const verified = await parallel(deduped.map(f => () => agent(verifyPrompt(f), {schema: VERDICT_SCHEMA})))
+
+Loop-until-count pattern — accumulate to a target:
+  const bugs = []
+  while (bugs.length < 10) {
+    const result = await agent(\"Find bugs in this codebase.\", {schema: BUGS_SCHEMA})
+    bugs.push(...result.bugs)
+    log(`${bugs.length}/10 found`)
+  }
+
+Loop-until-budget pattern — scale depth to the user's \"+500k\" directive. Guard on budget.total: with no target set, remaining() is Infinity and the loop would run straight to the 1000-agent cap.
+  const bugs = []
+  while (budget.total && budget.remaining() > 50_000) {
+    const result = await agent(\"Find bugs in this codebase.\", {schema: BUGS_SCHEMA})
+    bugs.push(...result.bugs)
+    log(`${bugs.length} found, ${Math.round(budget.remaining()/1000)}k remaining`)
+  }
+
+Composing patterns — exhaustive review (find → dedup vs seen → diverse-lens panel → loop-until-dry):
+  const seen = new Set(), confirmed = []
+  let dry = 0
+  while (dry < 2) {                                              // loop-until-dry
+    const found = (await parallel(FINDERS.map(f => () =>          // barrier: collect all finders this round
+      agent(f.prompt, {phase: 'Find', schema: BUGS})))).filter(Boolean).flatMap(r => r.bugs)
+    const fresh = found.filter(b => !seen.has(key(b)))           // dedup vs ALL seen — plain code, not an agent
+    if (!fresh.length) { dry++; continue }
+    dry = 0; fresh.forEach(b => seen.add(key(b)))
+    const judged = await parallel(fresh.map(b => () =>           // every fresh bug judged concurrently...
+      parallel(['correctness','security','repro'].map(lens => () =>   // ...each by 3 distinct lenses
+        agent(`Judge \"${b.desc}\" via the ${lens} lens — real?`, {phase: 'Verify', schema: VERDICT})))
+        .then(vs => ({ b, real: vs.filter(Boolean).filter(v => v.real).length >= 2 }))))
+    confirmed.push(...judged.filter(v => v.real).map(v => v.b))
+  }
+  return confirmed
+  // dedup vs `seen`, NOT `confirmed` — else judge-rejected findings reappear every round and it never converges.
+
+Quality patterns — common shapes; pick by task and compose freely:
+- Adversarial verify: spawn N independent skeptics per finding, each prompted to REFUTE. Kill if ≥majority refute. Prevents plausible-but-wrong findings from surviving.
+    const votes = await parallel(Array.from({length: 3}, () => () =>
+      agent(`Try to refute: ${claim}. Default to refuted=true if uncertain.`, {schema: VERDICT})))
+    const survives = votes.filter(Boolean).filter(v => !v.refuted).length >= 2
+- Perspective-diverse verify: when a finding can fail in more than one way, give each verifier a distinct lens (correctness, security, perf, does-it-reproduce) instead of N identical refuters — diversity catches failure modes redundancy can't.
+- Judge panel: generate N independent attempts from different angles (e.g. MVP-first, risk-first, user-first), score with parallel judges, synthesize from the winner while grafting the best ideas from runners-up. Beats one-attempt-iterated when the solution space is wide.
+- Loop-until-dry: for unknown-size discovery (bugs, issues, edge cases), keep spawning finders until K consecutive rounds return nothing new. Simple counters (while count < N) miss the tail.
+- Multi-modal sweep: parallel agents each searching a different way (by-container, by-content, by-entity, by-time). Each is blind to what the others surface; useful when one search angle won't find everything.
+- Completeness critic: a final agent that asks \"what's missing — modality not run, claim unverified, source unread?\" What it finds becomes the next round of work.
+- No silent caps: if a workflow bounds coverage (top-N, no-retry, sampling), `log()` what was dropped — silent truncation reads as \"covered everything\" when it didn't.
+
+Scale to what the user asked for. \"find any bugs\" → a few finders, single-vote verify. \"thoroughly audit this\" or \"be comprehensive\" → larger finder pool, 3–5 vote adversarial pass, synthesis stage. When unsure, lean toward thoroughness for research/review/audit requests and toward brevity for quick checks.
+
+These patterns aren't exhaustive — compose novel harnesses when the task calls for it (tournament brackets, self-repair loops, staged escalation, whatever fits).
+
+Use this tool for multi-step orchestration where control flow should be deterministic (loops, conditionals, fan-out) rather than model-driven.
+
+## Resume
+
+The tool result includes a runId. To resume after a pause, kill, or script edit, relaunch with Workflow({scriptPath, resumeFromRunId}) — the longest unchanged prefix of agent() calls returns cached results instantly; the first edited/new call and everything after it runs live. Same script + same args → 100% cache hit. Date.now()/Math.random()/new Date() are unavailable in scripts (they would break this) — stamp results after the workflow returns, or pass timestamps via args. Fallback when no journal is available: Read agent-<id>.jsonl files in the transcript directory and hand-author a continuation script.",
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "类型": "object",
+        "属性": {
+          "script": {
+            "描述": "Self-contained workflow script. Must begin with `export const meta = { name, description, phases }` (pure literal, no computed values) followed by the script body using agent()/parallel()/pipeline()/phase().",
+            "类型": "string",
+            "maxLength": 524288
+          },
+          "名称": {
+            "描述": "Name of a predefined workflow (built-in or from .claude/workflows/). Resolves to a self-contained script.",
+            "类型": "string"
+          },
+          "描述": {
+            "描述": "Ignored — set the workflow description in the script's `meta` block.",
+            "类型": "string"
+          },
+          "title": {
+            "描述": "Ignored — set the workflow title in the script's `meta` block.",
+            "类型": "string"
+          },
+          "args": {
+            "描述": "Optional input value exposed to the script as the global `args`, verbatim. Pass arrays/objects as actual JSON values, NOT as a JSON-encoded string — a stringified list breaks `args.filter`/`args.map` in the script. Use for parameterized named workflows (e.g. a research question)."
+          },
+          "scriptPath": {
+            "描述": "Path to a workflow script file on disk. Every Workflow invocation persists its script under the session directory and returns the path in the tool result. To iterate, edit that file with Write/Edit and re-invoke Workflow with the same `scriptPath` instead of re-sending the full script. Takes precedence over `script` and `name`.",
+            "类型": "string"
+          },
+          "resumeFromRunId": {
+            "描述": "Run ID of a prior Workflow invocation to resume from. Completed agent() calls with unchanged (prompt, opts) return their cached results instantly; only edited or new calls re-run. Same-session only. Stop the prior run first (TaskStop) before resuming.",
+            "类型": "string",
+            "pattern": "^wf_[a-z0-9-]{6,}$"
+          }
+        },
+        "附加属性": false
+      },
+      "eager_input_streaming": true
+    },
+    {
+      "名称": "Write",
+      "描述": "Writes a file to the local filesystem, overwriting if one exists.
+
+When to use: creating a new file, or fully replacing one you've already Read. Overwriting an existing file you haven't Read will fail. For partial changes, use Edit instead.",
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "类型": "object",
+        "属性": {
+          "file_path": {
+            "描述": "The absolute path to the file to write (must be absolute, not relative)",
+            "类型": "string"
+          },
+          "内容": {
+            "描述": "The content to write to the file",
+            "类型": "string"
+          }
+        },
+        "必填": [
+          "file_path",
+          "content"
+        ],
+        "附加属性": false
+      },
+      "eager_input_streaming": true
+    }
+  ],
+  "metadata": {
+    "user_id": "{\"device_id\":\"ef3bbbf076306b3dfb8eacae27e8f9fa5786f5ebd96b0b4d2560c04d87db0a0a\",\"account_uuid\":\"[REDACTED_UUID]\",\"session_id\":\"[REDACTED_UUID]\"}"
+  },
+  "最大令牌数": 64000,
+  "思考": {
+    "类型": "adaptive"
+  },
+  "上下文管理": {
+    "edits": [
+      {
+        "类型": "clear_thinking_20251015",
+        "keep": "all"
+      }
+    ]
+  },
+  "output_config": {
+    "effort": "high"
+  },
+  "诊断": {
+    "previous_message_id":"[REDACTED_MSG_ID]"
+  },
+  "流式": true
+}
+
+================================================================================
+响应 (RESPONSE)
+================================================================================
+
+HTTP/1.1 200 OK
+日期(Date): Tue, 02 Jun 2026 09:33:55 GMT
+内容类型(Content-Type): text/event-stream; charset=utf-8
+传输编码(Transfer-Encoding): chunked
+连接(Connection): keep-alive
+缓存控制(Cache-Control): no-cache
+速率限制-统一状态(anthropic-ratelimit-unified-status): allowed
+速率限制-5小时状态(anthropic-ratelimit-unified-5h-status): allowed
+速率限制-5小时重置(anthropic-ratelimit-unified-5h-reset): 1780399200
+速率限制-5小时利用率(anthropic-ratelimit-unified-5h-utilization): 0.68
+速率限制-7天状态(anthropic-ratelimit-unified-7d-status): allowed
+速率限制-7天重置(anthropic-ratelimit-unified-7d-reset): 1780578000
+速率限制-7天利用率(anthropic-ratelimit-unified-7d-utilization): 0.15
+速率限制-代表性声明(anthropic-ratelimit-unified-representative-claim): five_hour
+速率限制-降级百分比(anthropic-ratelimit-unified-fallback-percentage): 0.5
+速率限制-降级(anthropic-ratelimit-unified-fallback): available
+速率限制-统一重置(anthropic-ratelimit-unified-reset): 1780399200
+速率限制-超额禁用原因(anthropic-ratelimit-unified-overage-disabled-reason): out_of_credits
+速率限制-超额状态(anthropic-ratelimit-unified-overage-status): rejected
+请求ID(request-id): req_011CbeCmDuHDCrE6ZwiMLaER
+严格传输安全(strict-transport-security): max-age=31536000; includeSubDomains; preload
+Anthropic-组织ID(anthropic-organization-id): [REDACTED_UUID]
+追踪响应(traceresponse): 00-6585e2832753f229c62ad26f5ded0f10-e87b447a269a1842-01
+服务器(Server): cloudflare
+变化(vary): Accept-Encoding
+CF-缓存状态(cf-cache-status): DYNAMIC
+设置Cookie(set-cookie): _cfuvid=mNHrxE78AVMdli1gqO5lAzIP6.K2iLi4nyp7HRWuDYU-1780392828.5295455-1.0.1.1-OK1g4hIFo4lhoAcyEtC_RESIVMndbusYZ87xq_4VynU; HttpOnly; SameSite=None; Secure; Path=/; Domain=api.anthropic.com
+内容安全策略(Content-Security-Policy): default-src 'none'; frame-ancestors 'none'
+Robots标签(X-Robots-Tag): none
+CF-RAY标识(CF-RAY): a055756a4c69f9d0-SJC
+
+--- SSE 事件 #1 ---
+  事件类型(event): message_start
+  数据(data):
+    {
+        "类型": "message_start",
+        "消息": {
+            "模型": "claude-opus-4-8",
+            "ID": "[REDACTED_MSG_ID]",
+            "类型": "message",
+            "角色": "assistant",
+            "内容": [],
+            "停止原因": null,
+            "停止序列": null,
+            "停止详情": null,
+            "使用量": {
+                "输入令牌数": 2,
+                "缓存创建输入令牌数": 874,
+                "缓存读取输入令牌数": 57326,
+                "缓存创建": {
+                    "临时5分钟输入令牌数": 0,
+                    "临时1小时输入令牌数": 874
+                },
+                "输出令牌数": 8,
+                "服务层级": "standard",
+                "推理地理": "not_available"
+            },
+            "诊断": null
+        }
+    }
+
+--- SSE 事件 #2 ---
+  事件类型(event): content_block_start
+  数据(data):
+    {
+        "类型": "content_block_start",
+        "索引": 0,
+        "内容块": {
+            "类型": "thinking",
+            "思考": "",
+            "签名": ""
+        }
+    }
+
+--- SSE 事件 #3 ---
+  事件类型(event): ping
+  数据(data):
+    {
+        "类型": "ping"
+    }
+
+--- SSE 事件 #4 ---
+  事件类型(event): content_block_delta
+  数据(data):
+    {
+        "类型": "content_block_delta",
+        "索引": 0,
+        "增量": {
+            "类型": "thinking_delta",
+            "思考": "",
+            "估算令牌数": 50
+        }
+    }
+
+--- SSE 事件 #5 ---
+  事件类型(event): content_block_delta
+  数据(data):
+    {
+        "类型": "content_block_delta",
+        "索引": 0,
+        "增量": {
+            "类型": "thinking_delta",
+            "思考": "",
+            "估算令牌数": 150
+        }
+    }
+
+--- SSE 事件 #6 ---
+  事件类型(event): content_block_delta
+  数据(data):
+    {
+        "类型": "content_block_delta",
+        "索引": 0,
+        "增量": {
+            "类型": "thinking_delta",
+            "思考": "",
+            "估算令牌数": 100
+        }
+    }
+
+--- SSE 事件 #7 ---
+  事件类型(event): content_block_delta
+  数据(data):
+    {
+        "类型": "content_block_delta",
+        "索引": 0,
+        "增量": {
+            "类型": "thinking_delta",
+            "思考": "",
+            "估算令牌数": 100
+        }
+    }
+
+--- SSE 事件 #8 ---
+  事件类型(event): content_block_delta
+  数据(data):
+    {
+        "类型": "content_block_delta",
+        "索引": 0,
+        "增量": {
+            "类型": "thinking_delta",
+            "思考": "",
+            "估算令牌数": 100
+        }
+    }
+
+--- SSE 事件 #9 ---
+  事件类型(event): content_block_delta
+  数据(data):
+    {
+        "类型": "content_block_delta",
+        "索引": 0,
+        "增量": {
+            "类型": "thinking_delta",
+            "思考": "",
+            "估算令牌数": 100
+        }
+    }
+
+--- SSE 事件 #10 ---
+  事件类型(event): content_block_delta
+  数据(data):
+    {
+        "类型": "content_block_delta",
+        "索引": 0,
+        "增量": {
+            "类型": "thinking_delta",
+            "思考": "",
+            "估算令牌数": 100
+        }
+    }
+
+--- SSE 事件 #11 ---
+  事件类型(event): content_block_delta
+  数据(data):
+    {
+        "类型": "content_block_delta",
+        "索引": 0,
+        "增量": {
+            "类型": "thinking_delta",
+            "思考": "",
+            "估算令牌数": 150
+        }
+    }
+
+--- SSE 事件 #12 ---
+  事件类型(event): content_block_delta
+  数据(data):
+    {
+        "类型": "content_block_delta",
+        "索引": 0,
+        "增量": {
+            "类型": "thinking_delta",
+            "思考": "",
+            "估算令牌数": 50
+        }
+    }
+
+--- SSE 事件 #13 ---
+  事件类型(event): content_block_delta
+  数据(data):
+    {
+        "类型": "content_block_delta",
+        "索引": 0,
+        "增量": {
+            "类型": "thinking_delta",
+            "思考": "",
+            "估算令牌数": 100
+        }
+    }
+
+--- SSE 事件 #14 ---
+  事件类型(event): content_block_delta
+  数据(data):
+    {
+        "类型": "content_block_delta",
+        "索引": 0,
+        "增量": {
+            "类型": "thinking_delta",
+            "思考": "",
+            "估算令牌数": 100
+        }
+    }
+
+--- SSE 事件 #15 ---
+  事件类型(event): content_block_delta
+  数据(data):
+    {
+        "类型": "content_block_delta",
+        "索引": 0,
+        "增量": {
+            "类型": "thinking_delta",
+            "思考": "",
+            "估算令牌数": 100
+        }
+    }
+
+--- SSE 事件 #16 ---
+  事件类型(event): content_block_delta
+  数据(data):
+    {
+        "类型": "content_block_delta",
+        "索引": 0,
+        "增量": {
+            "类型": "signature_delta",
+            "签名": "EoUeCmMIDhgCKkDk8RS/400G5epTQFIXYIomcNThalq+x/1wy9NAjn4W3WS0620yZlmVKXaHtYwjzstt6IEvCBq+cIIN668B16ZHMg9jbGF1ZGUtb3B1cy00LTg4AEIIdGhpbmtpbmcSDPdBhmjl7nLkpOXwahoMAFMfh1j88IriNYiEIjB7J/8uAcPV9ME2FC9KlQZxMJ+g/969SvOl3mxi1MfmfPph11ufSCdCdas8gqf53osqzxyYuxIdRSnCAkGCdBcsF0lAmPWLPvM5/pWw6QkqH+YlBnkeDGb6n7dqGudp7wx2G1wRnN++W6oSG4jOH3r34cBdtUV5NP+yM7cVDel91dBUsSm6PMMfCoREMs1DDr1/tkkHlFsvAZafUgbhFuU4x8crOqTmluuHxTbk23ILjwWY2zg65Nsd/8yWur0tynoApEAUn8LFkwRPy7FEJe6vjUgKuA+k7LBLffcd/c6ht2g1YN432juHaUoPMElvS9RqpyABZ96UbA7qxfsY6f5+uf/5HsJTkTjuK6Mbp+vri7LNcjOYMwYKP+6p/JlQnKQ4u2hefyMXPZWbOWazA/q52Kw6Cgy91SFRc1lr+zgf5xMtgwo9sPTR+s63Umv63O0nC7Q4YRJW1uN3ucxkO0Z0x/moZO9Nklk4k+6yVXWZGLRPqsAcK5tL0DfyGp/Tjvzjp20KAbqJA28S6JM2Xgb2hKsyaLRmr272i8Mfmbv/IxCOR2uZPIwTq4V+ESTpAtr/3lqFfdAfkzcc3TNt1SKEO4qrvYT289ns4bXkwgrwMKfgVlWpEo3BXs5Qw66I/TiiRAkDLRhKVuoZEikscoZ8LmL3VMEERxXQ+ua/0hzIahfvcOiC82aUF48GoCEMYXw2Q9hRmestn9z//yN8rOiQzRA9LJNnyJmnlq4Cv6wVDU2HTwXsZVDxW///0ccxgh5YJeLlTp0/ghCZmuhhPP4WWxfbnY2Qn+AagPmzgsxKqumhA1FW4Lf5TE3gXVnqPnNxwrXsHP4NYpOqTCbXAxRp/3K724r9WT1pxhRl3dGvCgtPUkcyHdFLUJGl34IjHaQHAmivQbWae0zTbFviVXaYIO2M0hVtpAvWfdh8GqNVKmXGI6s9+z8Bd1wJUSZ3HJzcX/zauHW0agA2iFcBIHnmcQ7b2EAurTJoRQ2jO8VomuBBy4RXyyi9zkej1UHlOllpdPDibus96m0JgP47nxgrvX+UBErvSOP1oYLG/HuxIiCU8DvtZAFTqz0/0gGZ96QRnkRGKmM052ikBML/bLbJ1+TU7KureBS6eBFIoURO5NrG9WoB1VvfkfWhHSfg/TdazOlIW0kThynRzSJI5UDY4qSgSPw8FCDvxr2Mvg/Xr97m3eNIzJvULQOMFFow2G/UY4+9Gz0izfP1RWUdxTi/sqkJbZ02kDFfIUEZEj7aSMUeG4xMj5IL1+JIvWKLBwV4up+V1vXAPhzXJawpUy7E79IZ1oLRiw37HR8Le4GxF4mLotvuwP3KcHmQv76NW5PkyPrtROmxA20K+wFVU/Esq0Yz+OcdaDOp8YgjpAjy+Oswx0BsDYlay2/t4WnyhwpnVaPuOLiHhTkYw86qysboNGGuLbOy9uJvuDa+WOgnT3p8qUoTY8Wb+wPq9pXocjytVbekY3AFiXbzR/2g98werEtxrsFHXGe29ng5W07dBNdxbl2AQFwBQCtXR0bYPZii4bX9kwsoC1D1SYDkGWdVapffLHx9P2+pMzAjpfRIjq4jJJ8jTfsYYrcTYqXIULGytO72I2uUD5/1LXa990uOiUwUM8cOjJC7MZIWmnbTCH1cXjseUr40psIHUNgjZwP4sBBVCyrVsNpB2xYFQDv0Xh08qnnbAs5kIS09feQcUGrzGOjH2dE/6vEsycVhEMH4qzSV/C43508xDqEuXzPFICZxN1Y1nGExlabZqEM9D9dQKvIFaWMeGtw/mGUK6ZvjB1yO5d9mX23b8DLCMeCBdyUChURBIxfcGN0NwkOtwVBp9I8mJFR0gwmsaTcDzzhQT4Yv+W36beYhz9ZCmLZPqPBuBSn+iu/pbCV8fikRrsavAF2nvwE4Eybje1DzRRO7saMJ4Qp4ShRydaxRk2zfAQ6mENRZxSijrgAXCtDDbWeU/q4l+BCVXIAh/hyMZJzzjm/b/aPG1tF9SK3FiNL2oQzIby0SuxZNG6YJM8wVY64yZt/m56ke0WS6nhnJ2FvO7nLFmhYk+OvYgawYNo1BESBcSzBPVcQXU1xMpVUGE+v1A4wNmU2z2yCSpng+og3v5wmV/rzd3ZniVSkNmZkewifeit3pUPDp+cpjAHy2ZiF1eK4SOXOtYLUxqRg2oPyi76DjgvXJW4KFP3pyQtOTlNMzqDvOzwumGW50PxUc2y8FSlN1ZaOuthTuU2QPuzxs5gYYmfnHJCTLswcDDYECV++yfftf0x6sbB8JWLytvsc94tbTNHfe5Mo+MgMnBBlaqXIGj6EsiPKC/nKKOpH62whZtu1lDfxruWT4pj433hrpMX1kgYNJcA4E8uWBG3q7HmSOzwokFt8A4mp725UdkP6fvsgJMNZcHMplBnVCeOL8KGJo1dNv5mLnaDI9YcoF4dk2sDEBdnf5j3h9DPKYVAzvdKjP1W6mIrbI3ak3fm/bWQSNtsII2gwTEi0MO7kvEjAvl7pcuSnxGufv0hrrshp/Y+zNJZBvii/dBvkoRr94v/t8PFQLkL+oC8dVwT5VBIfFpnfUxFoHZdPH6V7+EHKYC6P5O9YGCQ1FXmr54heqC4JChRu1BkJ1JI+Wy5mltbC5gELiPaFXw/uHXfKgZOLd4FRBNhw6CXrlG3XkThXRCtJ4tpcMMX8rDZN3LjEXoZHwAzoZAvWUwfUW8ZsjMIU705U6rZ7gzt67A4nhkKI84Wx1ne/vZGM4t3rs/z5X/xCRMLG9VBIOiXk+xl3cjFLBqs4V/5ySZ/vu+s2lqvMfEzvHRqWGpM4US1IVU/0B1zkAwjYjxpZnnFuygvIaDYq9/jzSd1XUxlY0lrDDyU0ctLK6Yq0/iE3bVGanonGwuJE4/oZL4kxm02HDYq1FDlkeUPbcQaxv7DetPc3ULTs+e6mDXW1O9hy4jFyrWRlm7jGyCHYYnGdgZvI3lLFc6bnfUkZ7xVk88pSTBhnB5+SPPxOUv/PBu+61EQtw7Q8SFbXXHhU53cWZ2y/UKL8lJUqnooJsuetD7kA5YrUmdzzCObkm3D6xm2O1Ki1kH+dJ3oZpjv8J3l9PljCVvN6GTTcX3zmThmnb/+X+QxiDO7ccrrzy49H9nEXAnkx7/IHa7aKU3PzccMNj4y/qJSPYSftPCnx8camcqNBTIlFmkdH2Uvo8M6zu9IgvBfWTYpWEboPCAcNNb80mBho82jo7F+0B+uVWktZesTvqjpHQ87Fxc2thb7eFP+e1zJXX9l+gSDca5p+J+KQgsYSBa7AjlSY6g7SDhmXTCT3t/4EqAF2bnS2WLmXnMNe7MSYAU7kutQv+HqHdpCekcelzB5MAsb3c63iwWx7JxBzqWs7As5H6DacEiSJFn4oMeyWSVRGKNyor8k5atcAdBiKP+YwJ9wt0cKHkuPNQo0xZ1aYEx1ly42LKSqhjO59CFiTch3pKtE/K2yLAqXLFzawwB9BZE4ZnWRrB46MKDGnNp8fCJYtLFetHxwAaBwOtOoGFzLwes68+/CcMUOkDwyljX6ZVw/rwz7ALU43SUzf9H9rzWXfbP2Iorfrpb6aIShcuTDvrxFE+8QR4pb7T7fBB9IWeiASecv+SfAYNYCCm+T9m88x7k8BmG+z7XLcnfXKTLSR/bSoOojunajcNhVByv+R0ek/ergsJK2QJcVTAezylGFmBApQPo8EjAqC7WPyt6uw3aSr+H6nLrnZyjzWRR9EAHGlr4J9lCiNZWA8kgznL/SUhVyYnIhAELVS51dQG6mrVgqRcMwHxC8hbh0qjJ304rJTFSP6Ux614VE/b3P3+4ukVXOfjRbb7Vl7uOVjyNNQGyAazv8bdeaBS7V3nLcJaGKg0F5DbR3PGxieD5FEYoDD/l/t1PCyReWXnzK6FgDUWTfrogcKqIhyjUiiczRjcuN05Akh+JgPDwgFKvzbAOCgApJcpTFUZ6+Nes/hLRUHE5mWfJ5I15HvIezkQtROgeoLr9NuyIMS5gJ0WalZc2MsYZa+a2erICKmtr4Vj9t1Eotj0iBhGh8VKXCspnYDUK13sHMdzV9TSJCmCbQaEKgcm6OQHemae/xWWoTOo3fUM1Iidewx15uiRaHBiyP1CwYsdHCKjyKEqMx6US0NLPU0NI0Qrxe1WuQqk0ePRsFrfwPxnrA0jsDCWlLrugCSYTfHPqn6TpSkUHcyF+XCSLcK38ZHyJQxCFJFZL17BjmGtO2DLG3JMDRFIhfc45ipf58nIXD9N9+0j2Cgizi3zjt2PUo6pwodbLbzRoqzcjz0gf5a3abm+Y1CrjsiG9Bq5QaDZiDRYQm8/I4x1pnmMjHCJc0YZX/gpqESFYqy4+Fl9MBA/saM9zRuO4T99tZFA2yavOswpH+gedlPKqSceG7zwV7c4auxEtSBcenVUV8dsEr7THdG0QBvxx9rh7qBHwMYswjebuZ98LMQqlyGVgueeTQu8hUP6zCyD/S+bG2ljhjV+yI6OtjUV7AdlW2E5IE4roF653UtssY2fnutymKT6aiAvX74owH5P4gQ2IUF/5CWF91I3UcrcbuwEX8C0TOuR76PYqNVGIFHc8KYFT/MKxP9Ck9uyUD8z44FKDCvOwHhjkn1PLZkWfkqavEELcwWW5fqfv01eyrb8xuTe1VhkzyHYqoKMO0o1skWh5sCFQPB/2emYhIrtexUcInuWSNlQ2R0CN9ZrGWyWw5eK425E4HL+YzYRAbXzuigIegM8RmqI8LSCTmBpIu8LciXcXiCxcBDvGqDKhQbbVfib1pH05cQKtu1C8Nr8I/v9+yATyaBPOQiZ2QIhq7mMdxGp+MrSFPlcOcHoIJysSSBIH6wm5R4ru85e3WrxDrwmvQ5wj4qWDD0HS1Abvh3aOilTyCiV4cp+7mkWCrkJCwjKEhw1qC3H/RJ87M1NxU17rVuxjN3gmDqhODcme+X/CGHMMwIYAQ=="
+        }
+    }
+
+--- SSE 事件 #17 ---
+  事件类型(event): content_block_stop
+  数据(data):
+    {
+        "类型": "content_block_stop",
+        "索引": 0
+    }
+
+--- SSE 事件 #18 ---
+  事件类型(event): content_block_start
+  数据(data):
+    {
+        "类型": "content_block_start",
+        "索引": 1,
+        "内容块": {
+            "类型": "text",
+            "文本": ""
+        }
+    }
+
+--- SSE 事件 #19 ---
+  事件类型(event): content_block_delta
+  数据(data):
+    {
+        "类型": "content_block_delta",
+        "索引": 1,
+        "增量": {
+            "类型": "text_delta",
+            "文本": "The BSC compiler works (`/home/user/project/llvm-project/build/bin/clang`, B"
+        }
+    }
+
+--- SSE 事件 #20 ---
+  事件类型(event): content_block_delta
+  数据(data):
+    {
+        "类型": "content_block_delta",
+        "索引": 1,
+        "增量": {
+            "类型": "text_delta",
+            "文本": "iSheng C based on clang 15) and the existing string library compiles cleanly. I now"
+        }
+    }
+
+--- SSE 事件 #21 ---
+  事件类型(event): content_block_delta
+  数据(data):
+    {
+        "类型": "content_block_delta",
+        "索引": 1,
+        "增量": {
+            "类型": "text_delta",
+            "文本": " understand the project: a `struct String` library using the INVALID-sentinel "
+        }
+    }
+
+--- SSE 事件 #22 ---
+  事件类型(event): content_block_delta
+  数据(data):
+    {
+        "类型": "content_block_delta",
+        "索引": 1,
+        "增量": {
+            "类型": "text_delta",
+            "文本": "ownership pattern, with a layered safe/unsafe split and dual-build (BSC + standard C).
+    
+    Before we design, a scope note"
+        }
+    }
+
+--- SSE 事件 #23 ---
+  事件类型(event): content_block_delta
+  数据(data):
+    {
+        "类型": "content_block_delta",
+        "索引": 1,
+        "增量": {
+            "类型": "text_delta",
+            "文本": ". An FTP server (RFC 959) is genuinely a multi-subsystem thing:
+    
+    - **Networking** — TCP list"
+        }
+    }
+
+--- SSE 事件 #24 ---
+  事件类型(event): ping
+  数据(data):
+    {
+        "类型": "ping"
+    }
+
+--- SSE 事件 #25 ---
+  事件类型(event): content_block_delta
+  数据(data):
+    {
+        "类型": "content_block_delta",
+        "索引": 1,
+        "增量": {
+            "类型": "text_delta",
+            "文本": "en/accept on the control port, plus a separate data connection (PASV/PORT)
+    - **Protocol interpreter (PI"
+        }
+    }
+
+--- SSE 事件 #26 ---
+  事件类型(event): content_block_delta
+  数据(data):
+    {
+        "类型": "content_block_delta",
+        "索引": 1,
+        "增量": {
+            "类型": "text_delta",
+            "文本": ")** — parse commands (USER, PASS, PWD, CWD, LIST, RETR, STOR, TYPE, QUIT…"
+        }
+    }
+
+--- SSE 事件 #27 ---
+  事件类型(event): content_block_delta
+  数据(data):
+    {
+        "类型": "content_block_delta",
+        "索引": 1,
+        "增量": {
+            "类型": "text_delta",
+            "文本": ") and format 3-digit reply codes
+    - **Data transfer (DTP)** — stream files and directory listings over the data conn"
+        }
+    }
+
+--- SSE 事件 #28 ---
+  事件类型(event): content_block_delta
+  数据(data):
+    {
+        "类型": "content_block_delta",
+        "索引": 1,
+        "增量": {
+            "类型": "text_delta",
+            "文本": "ection
+    - **Session/auth state** — per-client login state, current directory
+    - **Files"
+        }
+    }
+
+--- SSE 事件 #29 ---
+  事件类型(event): content_block_delta
+  数据(data):
+    {
+        "类型": "content_block_delta",
+        "索引": 1,
+        "增量": {
+            "类型": "text_delta",
+            "文本": "ystem access** — open/read/write/stat, path resolution
+    
+    That's too much for"
+        }
+    }
+
+--- SSE 事件 #30 ---
+  事件类型(event): content_block_delta
+  数据(data):
+    {
+        "类型": "content_block_delta",
+        "索引": 1,
+        "增量": {
+            "类型": "text_delta",
+            "文本": " one spec. The natural BSC angle is that all the"
+        }
+    }
+
+--- SSE 事件 #31 ---
+  事件类型(event): content_block_delta
+  数据(data):
+    {
+        "类型": "content_block_delta",
+        "索引": 1,
+        "增量": {
+            "类型": "text_delta",
+            "文本": " sockets/files/buffers become `_Owned` resources with expl"
+        }
+    }
+
+--- SSE 事件 #32 ---
+  事件类型(event): content_block_delta
+  数据(data):
+    {
+        "类型": "content_block_delta",
+        "索引": 1,
+        "增量": {
+            "类型": "text_delta",
+            "文本": "icit destructors, and your `String` library handles all the"
+        }
+    }
+
+--- SSE 事件 #33 ---
+  事件类型(event): content_block_delta
+  数据(data):
+    {
+        "类型": "content_block_delta",
+        "索引": 1,
+        "增量": {
+            "类型": "text_delta",
+            "文本": " command/response text. We'll likely build an MVP first, then lay"
+        }
+    }
+
+--- SSE 事件 #34 ---
+  事件类型(event): content_block_delta
+  数据(data):
+    {
+        "类型": "content_block_delta",
+        "索引": 1,
+        "增量": {
+            "类型": "text_delta",
+            "文本": "er on features.
+    
+    Let me ask a few scoping questions to anchor the design."
+        }
+    }
+
+--- SSE 事件 #35 ---
+  事件类型(event): content_block_stop
+  数据(data):
+    {
+        "类型": "content_block_stop",
+        "索引": 1
+    }
+
+--- SSE 事件 #36 ---
+  事件类型(event): content_block_start
+  数据(data):
+    {
+        "类型": "content_block_start",
+        "索引": 2,
+        "内容块": {
+            "类型": "tool_use",
+            "ID": "[REDACTED_TOOL_ID]",
+            "名称": "AskUserQuestion",
+            "输入": {},
+            "调用者": {
+                "类型": "direct"
+            }
+        }
+    }
+
+--- SSE 事件 #37 ---
+  事件类型(event): content_block_delta
+  数据(data):
+    {
+        "类型": "content_block_delta",
+        "索引": 2,
+        "增量": {
+            "类型": "input_json_delta",
+            "部分JSON": ""
+        }
+    }
+
+--- SSE 事件 #38 ---
+  事件类型(event): content_block_delta
+  数据(data):
+    {
+        "类型": "content_block_delta",
+        "索引": 2,
+        "增量": {
+            "类型": "input_json_delta",
+            "部分JSON": "{\"questions\": [{\"question\":\"这个 FTP 服务器的"
+        }
+    }
+
+--- SSE 事件 #39 ---
+  事件类型(event): content_block_delta
+  数据(data):
+    {
+        "类型": "content_block_delta",
+        "索引": 2,
+        "增量": {
+            "类型": "input_json_delta",
+            "部分JSON": "首要目标是什么?(决定了我们在「真实可"
+        }
+    }
+
+--- SSE 事件 #40 ---
+  事件类型(event): content_block_delta
+  数据(data):
+    {
+        "类型": "content_block_delta",
+        "索引": 2,
+        "增量": {
+            "类型": "input_json_delta",
+            "部分JSON": "用」和「展示 BSC 所有权安全」之间如何取"
+        }
+    }
+
+--- SSE 事件 #41 ---
+  事件类型(event): content_block_delta
+  数据(data):
+    {
+        "类型": "content_block_delta",
+        "索引": 2,
+        "增量": {
+            "类型": "input_json_delta",
+            "部分JSON": "舍)\",\"header\":\"首要目标\",\"multiSelect\":false,\"options\":[{\"label\":\"展示 BSC 所有权安全\",\"description\":\"重"
+        }
+    }
+
+--- SSE 事件 #42 ---
+  事件类型(event): content_block_delta
+  数据(data):
+    {
+        "类型": "content_block_delta",
+        "索引": 2,
+        "增量": {
+            "类型": "input_json_delta",
+            "部分JSON": "点是用 BSC 的 _Owned/_Borrow 安全地建模 socket/文件/"
+        }
+    }
+
+--- SSE 事件 #43 ---
+  事件类型(event): content_block_delta
+  数据(data):
+    {
+        "类型": "content_block_delta",
+        "索引": 2,
+        "增量": {
+            "类型": "input_json_delta",
+            "部分JSON": "缓冲区资源,作为语言能力演示。功能可裁"
+        }
+    }
+
+--- SSE 事件 #44 ---
+  事件类型(event): content_block_delta
+  数据(data):
+    {
+        "类型": "content_block_delta",
+        "索引": 2,
+        "增量": {
+            "类型": "input_json_delta",
+            "部分JSON": "剪,代码清晰、可验证最重要。\"},{\"label"
+        }
+    }
+
+--- SSE 事件 #45 ---
+  事件类型(event): content_block_delta
+  数据(data):
+    {
+        "类型": "content_block_delta",
+        "索引": 2,
+        "增量": {
+            "类型": "input_json_delta",
+            "部分JSON": "\":\"做一个真正能用的 FTP 服务器\",\"description\":\"目标是能用真实 FTP 客户端("
+        }
+    }
+
+--- SSE 事件 #46 ---
+  事件类型(event): content_block_delta
+  数据(data):
+    {
+        "类型": "content_block_delta",
+        "索引": 2,
+        "增量": {
+            "类型": "input_json_delta",
+            "部分JSON": "如 ftp/lftp/FileZilla)连接并传输文件,功能完整度优"
+        }
+    }
+
+--- SSE 事件 #47 ---
+  事件类型(event): content_block_delta
+  数据(data):
+    {
+        "类型": "content_block_delta",
+        "索引": 2,
+        "增量": {
+            "类型": "input_json_delta",
+            "部分JSON": "先。\"},{\"label\":\"两者兼顾,MVP 起步\",\"description\":\"先做一个能被"
+        }
+    }
+
+--- SSE 事件 #48 ---
+  事件类型(event): content_block_delta
+  数据(data):
+    {
+        "类型": "content_block_delta",
+        "索引": 2,
+        "增量": {
+            "类型": "input_json_delta",
+            "部分JSON": "真实客户端连接并完成基本下载的最小可用版本,同时充"
+        }
+    }
+
+--- SSE 事件 #49 ---
+  事件类型(event): content_block_delta
+  数据(data):
+    {
+        "类型": "content_block_delta",
+        "索引": 2,
+        "增量": {
+            "类型": "input_json_delta",
+            "部分JSON": "分体现 BSC 所有权建模,后续再扩展。\"}]},"
+        }
+    }
+
+--- SSE 事件 #50 ---
+  事件类型(event): content_block_delta
+  数据(data):
+    {
+        "类型": "content_block_delta",
+        "索引": 2,
+        "增量": {
+            "类型": "input_json_delta",
+            "部分JSON": "{\"question\":\"功能范围:第一版需要支持哪些 FTP 命令?\",\"header\":\"命令"
+        }
+    }
+
+--- SSE 事件 #51 ---
+  事件类型(event): content_block_delta
+  数据(data):
+    {
+        "类型": "content_block_delta",
+        "索引": 2,
+        "增量": {
+            "类型": "input_json_delta",
+            "部分JSON": "范围\",\"multiSelect\":false,\"options\":[{\"label\":\"只读(浏览+下载)\",\"description\":\"USER/PASS、PWD、CWD、CDUP、LIST"
+        }
+    }
+
+--- SSE 事件 #52 ---
+  事件类型(event): content_block_delta
+  数据(data):
+    {
+        "类型": "content_block_delta",
+        "索引": 2,
+        "增量": {
+            "类型": "input_json_delta",
+            "部分JSON": "、TYPE、PASV、RETR、QUIT。客户端可登录、浏览目录、下载文件,但"
+        }
+    }
+
+--- SSE 事件 #53 ---
+  事件类型(event): content_block_delta
+  数据(data):
+    {
+        "类型": "content_block_delta",
+        "索引": 2,
+        "增量": {
+            "类型": "input_json_delta",
+            "部分JSON": "不能上传/删除。最小且安全。\"},{\"label\":\"读写(完"
+        }
+    }
+
+--- SSE 事件 #54 ---
+  事件类型(event): content_block_delta
+  数据(data):
+    {
+        "类型": "content_block_delta",
+        "索引": 2,
+        "增量": {
+            "类型": "input_json_delta",
+            "部分JSON": "整文件操作)\",\"description\":\"在只读基础上增加 STOR(上传)、DELE、MKD、RMD、RN"
+        }
+    }
+
+--- SSE 事件 #55 ---
+  事件类型(event): content_block_delta
+  数据(data):
+    {
+        "类型": "content_block_delta",
+        "索引": 2,
+        "增量": {
+            "类型": "input_json_delta",
+            "部分JSON": "FR/RNTO。功能完整但 _Unsafe 文件写入面更大。\"},{\"label\":"
+        }
+    }
+
+--- SSE 事件 #56 ---
+  事件类型(event): content_block_delta
+  数据(data):
+    {
+        "类型": "content_block_delta",
+        "索引": 2,
+        "增量": {
+            "类型": "input_json_delta",
+            "部分JSON": "\"最小验证集\",\"description\":\"只做 USER/PASS、PWD、T"
+        }
+    }
+
+--- SSE 事件 #57 ---
+  事件类型(event): content_block_delta
+  数据(data):
+    {
+        "类型": "content_block_delta",
+        "索引": 2,
+        "增量": {
+            "类型": "input_json_delta",
+            "部分JSON": "YPE、PASV、LIST、QUIT —— 能登录并列目"
+        }
+    }
+
+--- SSE 事件 #58 ---
+  事件类型(event): content_block_delta
+  数据(data):
+    {
+        "类型": "content_block_delta",
+        "索引": 2,
+        "增量": {
+            "类型": "input_json_delta",
+            "部分JSON": "录,先把网络/数据连接/所有权骨架"
+        }
+    }
+
+--- SSE 事件 #59 ---
+  事件类型(event): content_block_delta
+  数据(data):
+    {
+        "类型": "content_block_delta",
+        "索引": 2,
+        "增量": {
+            "类型": "input_json_delta",
+            "部分JSON": "跑通。\"}]},{\"question\":\"并发模型:如何处理多个客户端连接?\",\"header\":\"并发模型\",\"multiSelect\":false"
+        }
+    }
+
+--- SSE 事件 #60 ---
+  事件类型(event): content_block_delta
+  数据(data):
+    {
+        "类型": "content_block_delta",
+        "索引": 2,
+        "增量": {
+            "类型": "input_json_delta",
+            "部分JSON": ",\"options\":[{\"label\":\"单客户端顺序处理\",\"description\":\"一次只服务一个连"
+        }
+    }
+
+--- SSE 事件 #61 ---
+  事件类型(event): content_block_delta
+  数据(data):
+    {
+        "类型": "content_block_delta",
+        "索引": 2,
+        "增量": {
+            "类型": "input_json_delta",
+            "部分JSON": "接,处理完再 accept 下一个。最简单,所有权时间线清"
+        }
+    }
+
+--- SSE 事件 #62 ---
+  事件类型(event): content_block_delta
+  数据(data):
+    {
+        "类型": "content_block_delta",
+        "索引": 2,
+        "增量": {
+            "类型": "input_json_delta",
+            "部分JSON": "晰,适合演示。\"},{\"label\":\"fork 每连接一进程\",\"description\":\"每个"
+        }
+    }
+
+--- SSE 事件 #63 ---
+  事件类型(event): content_block_delta
+  数据(data):
+    {
+        "类型": "content_block_delta",
+        "索引": 2,
+        "增量": {
+            "类型": "input_json_delta",
+            "部分JSON": "新连接 fork 一个子进程。经典 FTP 做法,进程隔离使所有权天"
+        }
+    }
+
+--- SSE 事件 #64 ---
+  事件类型(event): content_block_delta
+  数据(data):
+    {
+        "类型": "content_block_delta",
+        "索引": 2,
+        "增量": {
+            "类型": "input_json_delta",
+            "部分JSON": "然独立,但引入 fork 的 _Unsafe 面。\"},{\"label\":\""
+        }
+    }
+
+--- SSE 事件 #65 ---
+  事件类型(event): content_block_delta
+  数据(data):
+    {
+        "类型": "content_block_delta",
+        "索引": 2,
+        "增量": {
+            "类型": "input_json_delta",
+            "部分JSON": "先单客户端,后续再说\",\"description\":\"第一版只做"
+        }
+    }
+
+--- SSE 事件 #66 ---
+  事件类型(event): content_block_delta
+  数据(data):
+    {
+        "类型": "content_block_delta",
+        "索引": 2,
+        "增量": {
+            "类型": "input_json_delta",
+            "部分JSON": "单客户端,把并发留到以后的迭代。\"}]},{\"question\":\"认证方"
+        }
+    }
+
+--- SSE 事件 #67 ---
+  事件类型(event): content_block_delta
+  数据(data):
+    {
+        "类型": "content_block_delta",
+        "索引": 2,
+        "增量": {
+            "类型": "input_json_delta",
+            "部分JSON": "式:如何处理登录?\",\"header\":\"认证\",\"multiSelect\":false,\"options\":[{\"label\":\"匿名 "
+        }
+    }
+
+--- SSE 事件 #68 ---
+  事件类型(event): content_block_delta
+  数据(data):
+    {
+        "类型": "content_block_delta",
+        "索引": 2,
+        "增量": {
+            "类型": "input_json_delta",
+            "部分JSON": "+ 单一硬编码账户\",\"description\":\"接受 anonymous,"
+        }
+    }
+
+--- SSE 事件 #69 ---
+  事件类型(event): content_block_delta
+  数据(data):
+    {
+        "类型": "content_block_delta",
+        "索引": 2,
+        "增量": {
+            "类型": "input_json_delta",
+            "部分JSON": "或一个写死在配置里的用户名/密码。够用且"
+        }
+    }
+
+--- SSE 事件 #70 ---
+  事件类型(event): content_block_delta
+  数据(data):
+    {
+        "类型": "content_block_delta",
+        "索引": 2,
+        "增量": {
+            "类型": "input_json_delta",
+            "部分JSON": "简单,不碰系统账户。\"},{\"label\":\"仅匿名\",\"description\":\"任何 USER/PASS"
+        }
+    }
+
+--- SSE 事件 #71 ---
+  事件类型(event): content_block_delta
+  数据(data):
+    {
+        "类型": "content_block_delta",
+        "索引": 2,
+        "增量": {
+            "类型": "input_json_delta",
+            "部分JSON": " 都接受(或只接受 anonymous),不做真实校"
+        }
+    }
+
+--- SSE 事件 #72 ---
+  事件类型(event): content_block_delta
+  数据(data):
+    {
+        "类型": "content_block_delta",
+        "索引": 2,
+        "增量": {
+            "类型": "input_json_delta",
+            "部分JSON": "验。最简单。\"},{\"label\":\"硬编码账户列表\",\"description\":\"代码/配置里维护一小"
+        }
+    }
+
+--- SSE 事件 #73 ---
+  事件类型(event): content_block_delta
+  数据(data):
+    {
+        "类型": "content_block_delta",
+        "索引": 2,
+        "增量": {
+            "类型": "input_json_delta",
+            "部分JSON": "张用户名→密码表,可多用户,但仍不接触系统 /etc/pass"
+        }
+    }
+
+--- SSE 事件 #74 ---
+  事件类型(event): content_block_delta
+  数据(data):
+    {
+        "类型": "content_block_delta",
+        "索引": 2,
+        "增量": {
+            "类型": "input_json_delta",
+            "部分JSON": "wd。\"}]}]"
+        }
+    }
+
+--- SSE 事件 #75 ---
+  事件类型(event): content_block_delta
+  数据(data):
+    {
+        "类型": "content_block_delta",
+        "索引": 2,
+        "增量": {
+            "类型": "input_json_delta",
+            "部分JSON": "}"
+        }
+    }
+
+--- SSE 事件 #76 ---
+  事件类型(event): content_block_stop
+  数据(data):
+    {
+        "类型": "content_block_stop",
+        "索引": 2
+    }
+
+--- SSE 事件 #77 ---
+  事件类型(event): message_delta
+  数据(data):
+    {
+        "类型": "message_delta",
+        "增量": {
+            "停止原因": "tool_use",
+            "停止序列": null,
+            "停止详情": null
+        },
+        "使用量": {
+            "输入令牌数": 2,
+            "缓存创建输入令牌数": 874,
+            "缓存读取输入令牌数": 57326,
+            "输出令牌数": 2845,
+            "输出令牌详情": {
+                "思考令牌数": 1273
+            },
+            "迭代": [
+                {
+                    "输入令牌数": 2,
+                    "输出令牌数": 2845,
+                    "缓存读取输入令牌数": 57326,
+                    "缓存创建输入令牌数": 874,
+                    "缓存创建": {
+                        "临时5分钟输入令牌数": 0,
+                        "临时1小时输入令牌数": 874
+                    },
+                    "类型": "message"
+                }
+            ]
+        },
+        "上下文管理": {
+            "已应用编辑": []
+        }
+    }
+
+--- SSE 事件 #78 ---
+  事件类型(event): message_stop
+  数据(data):
+    {
+        "类型": "message_stop"
+    }
+
