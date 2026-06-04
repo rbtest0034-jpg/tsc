@@ -1,0 +1,453 @@
+# ============================================================
+# 提示词组装逐段分析报告 (YAML 格式)
+# 文件: cc-new-first.req vs opencode-wo-omo-same.req
+# 用户输入: /bsc-design 帮我基于此项目 继续开发出bsc的ftp服务器需求
+# ============================================================
+
+meta:
+  cc_file: cc-new-first.req
+  oc_file: opencode-wo-omo-same.req
+  cc_model: claude-opus-4-8
+  oc_model: deepseek-v4-flash-free
+  cc_api: "POST /v1/messages (Anthropic Messages API)"
+  oc_api: "POST /zen/v1/chat/completions (OpenAI-compatible)"
+  cc_content_length: 115417
+  oc_content_length: 113982
+  cc_total_input_tokens: 42872
+  oc_total_input_tokens: 28080
+  cc_output_tokens: 505
+  oc_output_tokens: 91
+
+# ============================================================
+# Claude Code (CC) 逐段分析
+# ============================================================
+claude_code:
+  system_prompt:
+    description: 独立system字段，数组格式，支持cache_control
+    total_chars: 7094
+    blocks:
+      - id: system_block_0
+        label: 计费头
+        chars: 81
+        est_tokens: ~27
+        cache_control: none
+        detail: x-anthropic-billing-header，包含cc_version、entrypoint、cch哈希等计费元数据
+        content_preview: |
+          x-anthropic-billing-header: cc_version=2.1.160.b2e; cc_entrypoint=cli; cch=a4935;
+      - id: system_block_1
+        label: 身份定义
+        chars: 57
+        est_tokens: ~19
+        cache_control: none
+        detail: 声明AI身份为Claude Code，Anthropic官方CLI工具
+        content_preview: |
+          You are Claude Code, Anthropic's official CLI for Claude.
+      - id: system_block_2
+        label: 行为准则
+        chars: 1152
+        est_tokens: ~384
+        cache_control: {'type': 'ephemeral', 'ttl': '1h', 'scope': 'global'}
+        detail: 安全策略(仅授权安全测试)、工具使用规则、代码引用格式、并行调用等
+        content_preview: |
+          
+          You are an interactive agent that helps users with software engineering tasks.
+          
+          IMPORTANT: Assist with authorized security testing, defensive security, CTF challenges, and educational contexts. Refus
+      - id: system_block_3
+        label: 编码规范
+        chars: 5804
+        est_tokens: ~1934
+        cache_control: {'type': 'ephemeral', 'ttl': '1h'}
+        detail: 代码风格匹配、确认机制、会话指导、记忆系统、环境信息、上下文管理
+        content_preview: |
+          Write code that reads like the surrounding code: match its comment density, naming, and idiom.
+          
+          For actions that are hard to reverse or outward-facing, confirm first unless durably authorized or expli
+  messages:
+    - id: msg_0
+      role: user
+      description: 首条用户消息，包含CLAUDE.md、skill调用命令、BSC Design Skill内容
+      blocks:
+        - id: msg_0_block_0
+          type: text
+          label: CLAUDE.md (项目指令)
+          chars: 7140
+          est_tokens: ~2380
+          source: /home/rbtest0034/下载/bsc_str_lib-master/CLAUDE.md
+          detail: 从CLAUDE.md文件读取的项目级指令，用<system-reminder>包裹，声明OVERRIDE默认行为。包含Working Principles和BSC核心语法规则
+          content_preview: |
+            <system-reminder>
+            As you answer the user's questions, you can use the following context:
+            # claudeMd
+            Codebase and user instructions are shown below. Be sure to adhere to these instructions. IMPORTANT: 
+        - id: msg_0_block_1
+          type: text
+          label: Skill调用命令 (用户输入)
+          chars: 142
+          est_tokens: ~47
+          source: 用户终端输入
+          detail: 用户输入的/bsc-design命令，包含skill名称和用户参数
+          contains_user_input: true
+          user_input: |
+            /bsc-design 帮我基于此项目 继续开发出bsc的ftp服务器需求
+          content_preview: |
+            <command-message>bsc-design</command-message>
+            <command-name>/bsc-design</command-name>
+            <command-args>帮我基于此项目 继续开发出bsc的ftp服务器需求</command-args>
+            
+        - id: msg_0_block_2
+          type: text
+          label: BSC Design Skill内容
+          chars: 34862
+          est_tokens: ~11620
+          source: /home/rbtest0034/下载/bsc_str_lib-master/.claude/skills/bsc-design/SKILL.md
+          detail: bsc-design skill的完整SKILL.md内容，由Skill tool加载后注入
+          content_preview: |
+            Base directory for this skill: /home/rbtest0034/下载/bsc_str_lib-master/.claude/skills/bsc-design
+            
+            # BiSheng C Design Skill
+            
+            BSC is not just "C with annotations" — the ownership system changes how APIs 
+    - id: msg_1
+      role: system
+      label: Superpowers + Skill注册表
+      chars: 19655
+      est_tokens: ~6551
+      source: superpowers插件 (SessionStart hook注入)
+      detail: |
+        using-superpowers skill的完整内容，由SessionStart hook在会话开始时注入。
+        包含8个核心section(与OC完全相同) + User Instructions(含skill注册表和deferred tools列表)。
+        skill注册表列出所有可用skill的名称和描述，供模型通过Skill tool按需加载。
+        deferred tools列表列出30+个延迟加载工具名，需通过ToolSearch加载schema后才能调用。
+      sub_sections:
+        - name: Instruction Priority
+          chars: 521
+        - name: How to Access Skills
+          chars: 597
+        - name: Platform Adaptation
+          chars: 274
+        - name: The Rule
+          chars: 1644
+        - name: Red Flags
+          chars: 1034
+        - name: Skill Priority
+          chars: 390
+        - name: Skill Types
+          chars: 179
+        - name: User Instructions
+          chars: 14111
+          note: CC独有skill注册表(14K chars)，OC仅498 chars工具映射
+  tools:
+    description: Anthropic原生tool格式，独立字段
+    total_chars: 44508
+    count: 10
+    items:
+      - name: Workflow
+        desc_chars: 18336
+        total_chars: 20923
+      - name: Agent
+        desc_chars: 4109
+        total_chars: 5305
+      - name: AskUserQuestion
+        desc_chars: 1786
+        total_chars: 5069
+      - name: ScheduleWakeup
+        desc_chars: 2802
+        total_chars: 3828
+      - name: Bash
+        desc_chars: 1118
+        total_chars: 2673
+      - name: Skill
+        desc_chars: 1315
+        total_chars: 1767
+      - name: Read
+        desc_chars: 790
+        total_chars: 1670
+      - name: ToolSearch
+        desc_chars: 953
+        total_chars: 1522
+      - name: Edit
+        desc_chars: 360
+        total_chars: 1037
+      - name: Write
+        desc_chars: 240
+        total_chars: 694
+
+# ============================================================
+# OpenCode (OC) 逐段分析
+# ============================================================
+opencode:
+  system_message:
+    description: role=system的消息，单一字符串，无缓存控制
+    total_chars: 33897
+    est_tokens: ~11299
+    sections:
+      - id: sys_section_0
+        header: # [START]
+        chars: 883
+        est_tokens: ~294
+        source: opencode内置
+        detail: 身份声明(You are opencode)、URL生成限制、帮助/反馈指引
+      - id: sys_section_1
+        header: # Tone and style
+        chars: 3244
+        est_tokens: ~1081
+        source: opencode内置
+        detail: 简洁直接、命令行友好、非平凡命令需解释
+      - id: sys_section_2
+        header: # Proactiveness
+        chars: 627
+        est_tokens: ~209
+        source: opencode内置
+        detail: 主动执行vs确认机制、git push/删除等危险操作需确认
+      - id: sys_section_3
+        header: # Following conventions
+        chars: 1083
+        est_tokens: ~361
+        source: opencode内置
+        detail: 匹配现有代码风格、注释密度、命名惯例
+      - id: sys_section_4
+        header: # Code style
+        chars: 70
+        est_tokens: ~23
+        source: opencode内置
+        detail: 代码风格简短声明
+      - id: sys_section_5
+        header: # Doing tasks
+        chars: 1434
+        est_tokens: ~478
+        source: opencode内置
+        detail: 任务执行流程、lint/typecheck验证、避免过度工程
+      - id: sys_section_6
+        header: # Tool usage policy
+        chars: 828
+        est_tokens: ~276
+        source: opencode内置
+        detail: 专用工具优先于shell、文件操作用Read/Write/Edit
+      - id: sys_section_7
+        header: # Code References
+        chars: 822
+        est_tokens: ~274
+        source: opencode内置
+        detail: 代码引用使用file:///协议链接
+      - id: sys_section_8
+        header: # Working Principles
+        chars: 1932
+        est_tokens: ~644
+        source: CLAUDE.md (Working Principles部分)
+        detail: Think Before Coding, Simplicity First, Surgical Changes, Goal-Driven Execution — 来自CLAUDE.md
+      - id: sys_section_9
+        header: # BiSheng C (BSC) — MUST READ before writing any .cbs code
+        chars: 22974
+        est_tokens: ~7658
+        source: CLAUDE.md (BSC部分) + opencode扩展
+        detail: Pointer Qualifier Grammar, Quick Reference, 编译命令, LSP, Skill加载, Agent委托, bsc-learn — 来自CLAUDE.md的BSC部分+扩展
+  user_message:
+    description: role=user的消息，包含superpowers skill和BSC Design Skill
+    blocks:
+      - id: user_block_0
+        type: text
+        label: Superpowers Skill (精简版)
+        chars: 5854
+        est_tokens: ~1951
+        source: superpowers插件 (opencode适配版)
+        detail: using-superpowers skill内容，8个核心section与CC完全相同，但User Instructions部分仅含OpenCode工具映射表(498 chars)，无skill注册表
+        content_preview: |
+          <EXTREMELY_IMPORTANT>
+          You have superpowers.
+          
+          **IMPORTANT: The using-superpowers skill content is included below. It is ALREADY LOADED - you are currently following it. Do NOT use the skill tool to loa
+      - id: user_block_1
+        type: text
+        label: BSC Design Skill + 用户输入
+        chars: 34754
+        est_tokens: ~11584
+        source: SKILL.md + 用户终端输入
+        detail: bsc-design skill的完整SKILL.md内容，末尾附加用户输入'帮我基于此项目 继续开发出bsc的ftp服务器需求'
+        contains_user_input: true
+        user_input_location: 附加在BSC Design Skill内容末尾(第34729字符处)
+        user_input: |
+          帮我基于此项目 继续开发出bsc的ftp服务器需求
+        content_preview: |
+          # BiSheng C Design Skill
+          
+          BSC is not just "C with annotations" — the ownership system changes how APIs are shaped.
+          This skill covers design decisions you face when **starting from a blank file**, not 
+  tools:
+    description: OpenAI function calling格式，独立字段
+    total_chars: 37700
+    count: 12
+    items:
+      - name: skill
+        desc_chars: 12167
+        total_chars: 12557
+      - name: bash
+        desc_chars: 4746
+        total_chars: 5798
+      - name: task
+        desc_chars: 3571
+        total_chars: 4460
+      - name: todowrite
+        desc_chars: 2012
+        total_chars: 2728
+      - name: edit
+        desc_chars: 1369
+        total_chars: 1994
+      - name: websearch
+        desc_chars: 1029
+        total_chars: 1970
+      - name: read
+        desc_chars: 1158
+        total_chars: 1771
+      - name: question
+        desc_chars: 657
+        total_chars: 1578
+      - name: webfetch
+        desc_chars: 750
+        total_chars: 1359
+      - name: grep
+        desc_chars: 689
+        total_chars: 1244
+      - name: glob
+        desc_chars: 545
+        total_chars: 1166
+      - name: write
+        desc_chars: 623
+        total_chars: 1051
+
+# ============================================================
+# 用户输入位置对比
+# ============================================================
+user_input_comparison:
+  original_input: "/bsc-design 帮我基于此项目 继续开发出bsc的ftp服务器需求"
+  
+  claude_code:
+    location: "messages[0].content[1] (user message block 1)"
+    format: |
+      <command-message>bsc-design</command-message>
+      <command-name>/bsc-design</command-name>
+      <command-args>帮我基于此项目 继续开发出bsc的ftp服务器需求</command-args>
+    chars: 142
+    detail: |
+      CC将用户输入解析为结构化的skill调用命令：
+      - command-message: skill标识符
+      - command-name: 斜杠命令名
+      - command-args: 用户参数
+      这是一个独立的文本块，与CLAUDE.md(block 0)和BSC Design Skill(block 2)分开
+  
+  opencode:
+    location: "messages[1].content[1] 末尾 (user message block 1, 第34729字符处)"
+    format: |
+      (BSC Design Skill全文...)
+      
+      
+      帮我基于此项目 继续开发出bsc的ftp服务器需求
+    chars: 25 (仅用户输入部分)
+    detail: |
+      OC将用户输入直接附加在BSC Design Skill内容末尾，没有结构化包装。
+      用户输入与skill内容之间仅用两个空行分隔，没有XML标签或命令格式。
+      整个block 1包含skill内容(34,729 chars) + 用户输入(25 chars) = 34,754 chars
+  
+  key_difference: |
+    CC: 用户输入是独立的结构化文本块，用XML标签解析为skill调用命令
+    OC: 用户输入直接附加在skill内容末尾，无结构化包装
+    CC的格式让模型明确知道这是一个skill调用+参数，OC的格式让模型自行理解上下文
+
+# ============================================================
+# 开销总结
+# ============================================================
+cost_summary:
+  claude_code:
+    total_request_bytes: 115417
+    total_input_tokens: 42872
+    breakdown:
+      - component: "System Prompt (4 blocks)"
+        chars: 7094
+        est_tokens: 2364
+        percentage: 6.1%
+        cacheable: true
+        note: "block 2-3 有1h缓存，首轮38.3%缓存命中"
+      - component: "CLAUDE.md (项目指令)"
+        chars: 7140
+        est_tokens: 2380
+        percentage: 6.2%
+        cacheable: false
+        source: "/home/rbtest0034/下载/bsc_str_lib-master/CLAUDE.md"
+      - component: "用户输入 (skill命令)"
+        chars: 142
+        est_tokens: 47
+        percentage: 0.1%
+        cacheable: false
+        note: "结构化XML格式，/bsc-design + 参数"
+      - component: "BSC Design Skill"
+        chars: 34862
+        est_tokens: 11620
+        percentage: 30.2%
+        cacheable: false
+        source: "/home/rbtest0034/下载/bsc_str_lib-master/.claude/skills/bsc-design/SKILL.md"
+      - component: "Superpowers + Skill注册表"
+        chars: 19655
+        est_tokens: 6551
+        percentage: 17.0%
+        cacheable: false
+        note: "含skill注册表(14K)和deferred tools列表"
+      - component: "Tool Definitions (10 tools)"
+        chars: 44488
+        est_tokens: 14829
+        percentage: 38.5%
+        cacheable: true
+        note: "Workflow(21K)是最大tool"
+      - component: "JSON结构开销"
+        chars: 2036
+        est_tokens: 678
+        percentage: 1.8%
+  
+  opencode:
+    total_request_bytes: 113982
+    total_input_tokens: 28080
+    breakdown:
+      - component: "System Message (全部)"
+        chars: 33897
+        est_tokens: 11299
+        percentage: 29.7%
+        cacheable: false
+        note: "含核心指引+CLAUDE.md内容(Working Principles+BSC规则)"
+      - component: "Superpowers Skill (精简版)"
+        chars: 5854
+        est_tokens: 1951
+        percentage: 5.1%
+        cacheable: false
+        note: "无skill注册表，仅含工具映射表(498 chars)"
+      - component: "BSC Design Skill + 用户输入"
+        chars: 34754
+        est_tokens: 11584
+        percentage: 30.5%
+        cacheable: false
+        source: "SKILL.md + 用户输入附加在末尾"
+      - component: "Tool Definitions (12 tools)"
+        chars: 37676
+        est_tokens: 12558
+        percentage: 33.1%
+        cacheable: false
+        note: "skill tool(13K)是最大tool"
+      - component: "JSON结构开销"
+        chars: 1801
+        est_tokens: 600
+        percentage: 1.6%
+
+  top_3_cost_drivers:
+    - rank: 1
+      component: "BSC Design Skill"
+      cc_chars: 34862
+      oc_chars: 34754
+      note: "两者几乎相同，占请求体~30%，是最大单一组件"
+    - rank: 2
+      component: "Tool Definitions"
+      cc_chars: 44488
+      oc_chars: 37676
+      note: "CC多18%，因Workflow(21K)重量级tool"
+    - rank: 3
+      component: "System/行为指引"
+      cc_chars: 7094
+      oc_chars: 33897
+      note: "OC是CC的4.8x，因OC将CLAUDE.md合并进system"
